@@ -1,0 +1,62 @@
+{
+  "theme": "dark",
+  "archetype": "4 (Swiss & High-Contrast)",
+  "typography": {
+    "headings": "Outfit, sans-serif",
+    "body": "Plus Jakarta Sans, sans-serif",
+    "notes": "Outfit for strong, clean, slightly futuristic headings. Plus Jakarta Sans for highly legible body. Track tight on headings (tracking-tight)."
+  },
+  "colors": {
+    "background": "#050505",
+    "surface": "#121212",
+    "surface_hover": "#1A1A1A",
+    "border": "#262626",
+    "text_primary": "#FFFFFF",
+    "text_secondary": "#A1A1AA",
+    "accent": "#FFFFFF",
+    "glow": "#00F0FF",
+    "notes": "Strict dark mode. Use #050505 for main background to give an infinite space feel. Accents are pure white for Swiss styling, but use the cyan 'glow' color specifically for the 'futuristic motion' hover states on the categories."
+  },
+  "layout": {
+    "spacing": "Generous (p-8, p-12). Focus on negative space.",
+    "container": "max-w-7xl mx-auto px-6",
+    "grid": "Use bento grid styles. For the 3 categories, use grid-cols-1 md:grid-cols-3 with gap-8."
+  },
+  "motion": {
+    "hover_category": "Framer Motion: on hover scale up slightly (scale: 1.02), add a cyan drop-shadow/glow (shadow-[0_0_30px_rgba(0,240,255,0.15)]), and a subtle border color transition to cyan/white.",
+    "page_transition": "Simple opacity fade (initial opacity 0, animate to 1, transition 0.3s)."
+  },
+  "components": {
+    "Navbar": "Fixed top, glassmorphism (bg-black/50 backdrop-blur-md), border-b border-white/10. Contains Logo on left, User Avatar dropdown on right.",
+    "UserDropdown": "Use Radix UI / Shadcn DropdownMenu. Trigger is an Avatar. Items: Profile, Settings, Logout.",
+    "CategoryCard": "Large, 300px+ height. Center aligned text. Dark surface, 1px border. Hover triggers the 'futuristic motion'.",
+    "AssetGrid": "Grid of asset types (images/icons). Click to select. Selected state: 2px solid white border, maybe a subtle white background tint.",
+    "Form": "Shadcn Inputs, Textarea, Select. Clean labels, dark inputs (bg-[#121212], border-white/10).",
+    "UploadArea": "Dashed border (border-white/20), hover:border-white/50. Icon and text centered.",
+    "DashboardTable": "Shadcn Table or clean grid list. Columns for Project Name, Date, Status, Actions."
+  },
+  "image_urls": [
+    {
+      "category": "user_avatar",
+      "url": "https://images.unsplash.com/photo-1649433658557-54cf58577c68?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTN8MHwxfHNlYXJjaHwyfHxwcm9mZXNzaW9uYWwlMjBwcm9maWxlJTIwcGljdHVyZSUyMHBvcnRyYWl0fGVufDB8fHx8MTc3NTczMDk3OXww&ixlib=rb-4.1.0&q=85",
+      "description": "Professional user avatar for the top right dropdown."
+    },
+    {
+      "category": "abstract_bg_1",
+      "url": "https://images.pexels.com/photos/3612932/pexels-photo-3612932.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Futuristic abstract design with a dark geometric hexagonal pattern. Can be used as a subtle background pattern for the hero or category section (with very low opacity, e.g., opacity-10)."
+    }
+  ],
+  "instructions_to_main_agent": [
+    "You are building a 5-step creative briefing flow. Implement navigation between steps either using React Router or state-based views.",
+    "Install 'framer-motion', 'lucide-react', and any required shadcn components (dropdown-menu, input, textarea, table).",
+    "View 1 ('01_ChooseYourCategory'): Display 3 large cards ('Print', 'Digital', 'Moving Image'). Use Framer Motion to create a 'futuristic motion' on hover (e.g., scale up, white/cyan glowing border, and shadow). Add data-testid='category-print', etc. Clicking 'Print' goes to View 2.",
+    "View 2 ('02_Briefing_select_asset_type'): Show a grid of asset types to select. Keep a state for the selected asset. The bottom CTA button must dynamically say 'Continue with {Asset Name}'. Ensure high contrast on the selected state (e.g., solid white border). Clicking CTA goes to View 3.",
+    "View 3 ('03_BriefingForm'): Build a complex form (Project Name, Description, Target Audience, etc.) and a File Upload drag-and-drop area. Use Shadcn components. Clicking submit goes to View 4.",
+    "View 4 ('04_ThankYou'): A sleek success screen. Large checkmark or success icon. Button 'View Dashboard' goes to View 5.",
+    "View 5 ('05_Your_Submissions'): A dashboard displaying a table/list of past submissions. Use Shadcn Table or pure HTML/Tailwind.",
+    "Global Elements: Every page MUST have the top Navbar with the User Icon Dropdown on the far right. Use the avatar image provided in image_urls. The dropdown should have 'Profile', 'Settings', 'Logout'.",
+    "IMPORTANT: Apply 'data-testid' to all interactive elements for testing (e.g., data-testid='user-avatar', data-testid='continue-btn').",
+    "Theme is strict Dark Mode. Optimize for clean, Swiss High-Contrast aesthetic with plenty of negative space (p-8 to p-12 paddings)."
+  ]
+}
