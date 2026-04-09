@@ -9,7 +9,7 @@ import YourSubmissions from '@/pages/YourSubmissions';
 
 function App() {
   return (
-    <div className="App dark">
+    <div className="App">
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<CategorySelection />} />

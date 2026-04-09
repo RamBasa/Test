@@ -62,7 +62,7 @@ const AssetTypeSelection = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white">
+    <div className="min-h-screen bg-[#F8F9FA] text-gray-900">
       <Navbar />
       
       <div className="pt-32 pb-16 px-6">
@@ -73,19 +73,19 @@ const AssetTypeSelection = () => {
             transition={{ duration: 0.5 }}
             className="text-center mb-12"
           >
-            <div className="inline-flex items-center px-4 py-2 bg-[#00F0FF]/10 rounded-full mb-6 text-sm font-medium text-[#00F0FF]">
+            <div className="inline-flex items-center px-4 py-2 bg-blue-50 rounded-full mb-6 text-sm font-medium text-blue-600">
               <Book className="w-4 h-4 mr-2" />
               PRINT MEDIA
             </div>
             
             <h1
-              className="text-5xl sm:text-6xl font-bold mb-6 tracking-tight"
+              className="text-5xl sm:text-6xl font-bold mb-6 tracking-tight text-gray-900"
               style={{ fontFamily: 'Outfit, sans-serif' }}
             >
               Select Asset Type
             </h1>
             <p
-              className="text-lg text-[#A1A1AA] max-w-2xl mx-auto"
+              className="text-lg text-gray-600 max-w-2xl mx-auto"
               style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
             >
               Choose the specific deliverable for your print campaign architecture.
@@ -106,31 +106,31 @@ const AssetTypeSelection = () => {
                   transition={{ duration: 0.4, delay: index * 0.05 }}
                   onClick={() => setSelectedAsset(asset.id)}
                   data-testid={`asset-${asset.id}`}
-                  className={`relative bg-[#121212] border-2 rounded-lg p-6 cursor-pointer transition-all duration-300 ${
+                  className={`relative bg-white border-2 rounded-lg p-6 cursor-pointer transition-all duration-300 shadow-sm ${
                     isSelected
-                      ? 'border-white shadow-[0_0_20px_rgba(255,255,255,0.2)]'
-                      : 'border-[#262626] hover:border-white/30'
-                  } ${isHighlighted ? 'ring-2 ring-[#00F0FF]/50' : ''}`}
+                      ? 'border-blue-600 shadow-lg shadow-blue-100'
+                      : 'border-gray-200 hover:border-blue-300'
+                  } ${isHighlighted ? 'ring-2 ring-blue-200' : ''}`}
                 >
                   {isSelected && (
-                    <div className="absolute top-4 right-4 px-3 py-1 bg-[#00F0FF] text-[#050505] text-xs font-bold rounded-full">
+                    <div className="absolute top-4 right-4 px-3 py-1 bg-blue-600 text-white text-xs font-bold rounded-full">
                       ACTIVE SELECTION
                     </div>
                   )}
                   
-                  <div className="mb-4 p-3 bg-[#00F0FF]/10 rounded-lg inline-block">
-                    <Icon className="w-8 h-8 text-[#00F0FF]" />
+                  <div className="mb-4 p-3 bg-blue-50 rounded-lg inline-block">
+                    <Icon className="w-8 h-8 text-blue-600" />
                   </div>
                   
                   <h3
-                    className="text-xl font-bold mb-2 tracking-tight"
+                    className="text-xl font-bold mb-2 tracking-tight text-gray-900"
                     style={{ fontFamily: 'Outfit, sans-serif' }}
                   >
                     {asset.name}
                   </h3>
                   
                   <p
-                    className="text-sm text-[#A1A1AA] mb-3"
+                    className="text-sm text-gray-600 mb-3"
                     style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
                   >
                     {asset.description}
@@ -141,7 +141,7 @@ const AssetTypeSelection = () => {
                       {asset.tags.map((tag) => (
                         <span
                           key={tag}
-                          className="px-2 py-1 bg-white/5 text-[#A1A1AA] text-xs rounded"
+                          className="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded"
                         >
                           {tag}
                         </span>
@@ -153,12 +153,12 @@ const AssetTypeSelection = () => {
             })}
           </div>
 
-          <div className="flex items-center justify-between pt-8 border-t border-white/10">
+          <div className="flex items-center justify-between pt-8 border-t border-gray-200">
             <Button
               variant="ghost"
               onClick={() => navigate('/')}
               data-testid="back-to-categories"
-              className="text-[#A1A1AA] hover:text-white hover:bg-white/5"
+              className="text-gray-600 hover:text-gray-900 hover:bg-gray-100"
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
               Back to Categories
@@ -167,7 +167,7 @@ const AssetTypeSelection = () => {
             <Button
               onClick={handleContinue}
               data-testid="continue-btn"
-              className="bg-[#00F0FF] text-[#050505] hover:bg-[#00F0FF]/90 px-8 py-6 text-base font-bold"
+              className="bg-blue-600 text-white hover:bg-blue-700 px-8 py-6 text-base font-bold"
               style={{ fontFamily: 'Outfit, sans-serif' }}
             >
               Continue with {assetTypes.find(a => a.id === selectedAsset)?.name} →
@@ -176,11 +176,11 @@ const AssetTypeSelection = () => {
         </div>
       </div>
 
-      <footer className="border-t border-white/5 py-8 px-6">
-        <div className="max-w-7xl mx-auto flex items-center justify-center gap-8 text-sm text-[#A1A1AA]">
-          <a href="#" className="hover:text-white transition-colors">PRIVACY POLICY</a>
-          <a href="#" className="hover:text-white transition-colors">TERMS OF SERVICE</a>
-          <a href="#" className="hover:text-white transition-colors">SUPPORT</a>
+      <footer className="border-t border-gray-200 py-8 px-6">
+        <div className="max-w-7xl mx-auto flex items-center justify-center gap-8 text-sm text-gray-500">
+          <a href="#" className="hover:text-gray-900 transition-colors">PRIVACY POLICY</a>
+          <a href="#" className="hover:text-gray-900 transition-colors">TERMS OF SERVICE</a>
+          <a href="#" className="hover:text-gray-900 transition-colors">SUPPORT</a>
         </div>
       </footer>
     </div>

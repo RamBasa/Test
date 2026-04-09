@@ -38,7 +38,7 @@ const CategorySelection = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white">
+    <div className="min-h-screen bg-[#F8F9FA] text-gray-900">
       <Navbar />
       
       <div className="pt-32 pb-16 px-6">
@@ -50,13 +50,13 @@ const CategorySelection = () => {
             className="text-center mb-16"
           >
             <h1
-              className="text-5xl sm:text-6xl lg:text-7xl font-bold mb-6 tracking-tight"
+              className="text-5xl sm:text-6xl lg:text-7xl font-bold mb-6 tracking-tight text-gray-900"
               style={{ fontFamily: 'Outfit, sans-serif' }}
             >
               Choose Your Category
             </h1>
             <p
-              className="text-lg text-[#A1A1AA] max-w-2xl mx-auto"
+              className="text-lg text-gray-600 max-w-2xl mx-auto"
               style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
             >
               Select the primary medium for your next high-performance workflow project.
@@ -74,32 +74,32 @@ const CategorySelection = () => {
                   transition={{ duration: 0.5, delay: index * 0.1 }}
                   whileHover={{
                     scale: 1.02,
-                    boxShadow: '0 0 30px rgba(0, 240, 255, 0.15)',
+                    boxShadow: '0 0 30px rgba(0, 120, 255, 0.2)',
                   }}
                   data-testid={category.testId}
                   onClick={() => handleCategoryClick(category.id)}
-                  className="group relative bg-[#121212] border border-[#262626] rounded-lg p-12 cursor-pointer hover:border-[#00F0FF] transition-all duration-300 min-h-[380px] flex flex-col items-center justify-center text-center"
+                  className="group relative bg-white border border-gray-200 rounded-lg p-12 cursor-pointer hover:border-blue-500 transition-all duration-300 min-h-[380px] flex flex-col items-center justify-center text-center shadow-sm hover:shadow-xl"
                 >
-                  <div className="mb-8 p-6 bg-white/5 rounded-lg group-hover:bg-[#00F0FF]/10 transition-colors">
-                    <Icon className="w-12 h-12 text-white group-hover:text-[#00F0FF] transition-colors" />
+                  <div className="mb-8 p-6 bg-gray-50 rounded-lg group-hover:bg-blue-50 transition-colors">
+                    <Icon className="w-12 h-12 text-gray-900 group-hover:text-blue-600 transition-colors" />
                   </div>
                   
                   <h2
-                    className="text-3xl font-bold mb-4 tracking-tight"
+                    className="text-3xl font-bold mb-4 tracking-tight text-gray-900"
                     style={{ fontFamily: 'Outfit, sans-serif' }}
                   >
                     {category.name}
                   </h2>
                   
                   <p
-                    className="text-[#A1A1AA] leading-relaxed"
+                    className="text-gray-600 leading-relaxed"
                     style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
                   >
                     {category.description}
                   </p>
 
                   <div className="mt-8">
-                    <span className="text-[#00F0FF] text-sm font-medium group-hover:underline">
+                    <span className="text-blue-600 text-sm font-medium group-hover:underline">
                       Select Stream →
                     </span>
                   </div>
@@ -108,7 +108,7 @@ const CategorySelection = () => {
             })}
           </div>
 
-          <div className="mt-20 flex items-center justify-center gap-12 text-xs text-[#A1A1AA] tracking-widest">
+          <div className="mt-20 flex items-center justify-center gap-12 text-xs text-gray-500 tracking-widest">
             <span>ISO-9001 COMPLIANT</span>
             <span>ENTERPRISE GRADE</span>
             <span>PRECISION BUILT</span>
@@ -116,11 +116,11 @@ const CategorySelection = () => {
         </div>
       </div>
 
-      <footer className="border-t border-white/5 py-8 px-6">
-        <div className="max-w-7xl mx-auto flex items-center justify-center gap-8 text-sm text-[#A1A1AA]">
-          <a href="#" className="hover:text-white transition-colors">PRIVACY POLICY</a>
-          <a href="#" className="hover:text-white transition-colors">TERMS OF SERVICE</a>
-          <a href="#" className="hover:text-white transition-colors">SUPPORT</a>
+      <footer className="border-t border-gray-200 py-8 px-6">
+        <div className="max-w-7xl mx-auto flex items-center justify-center gap-8 text-sm text-gray-500">
+          <a href="#" className="hover:text-gray-900 transition-colors">PRIVACY POLICY</a>
+          <a href="#" className="hover:text-gray-900 transition-colors">TERMS OF SERVICE</a>
+          <a href="#" className="hover:text-gray-900 transition-colors">SUPPORT</a>
         </div>
       </footer>
     </div>

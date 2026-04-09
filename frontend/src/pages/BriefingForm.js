@@ -45,7 +45,7 @@ const BriefingForm = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white pb-16">
+    <div className="min-h-screen bg-[#F8F9FA] text-gray-900 pb-16">
       <Navbar />
       
       <div className="pt-32 px-6">
@@ -57,13 +57,13 @@ const BriefingForm = () => {
             className="text-center mb-12"
           >
             <h1
-              className="text-5xl sm:text-6xl font-bold mb-4 tracking-tight"
+              className="text-5xl sm:text-6xl font-bold mb-4 tracking-tight text-gray-900"
               style={{ fontFamily: 'Outfit, sans-serif' }}
             >
               {assetName} Briefing Form
             </h1>
             <p
-              className="text-lg text-[#A1A1AA]"
+              className="text-lg text-gray-600"
               style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
             >
               Please provide the technical specifications and asset details for your print placement.
@@ -75,10 +75,10 @@ const BriefingForm = () => {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.1 }}
-              className="bg-[#121212] border border-[#262626] rounded-lg p-8"
+              className="bg-white border border-gray-200 rounded-lg p-8 shadow-sm"
             >
               <h2
-                className="text-2xl font-bold mb-6 tracking-tight"
+                className="text-2xl font-bold mb-6 tracking-tight text-gray-900"
                 style={{ fontFamily: 'Outfit, sans-serif' }}
               >
                 CORE IDENTIFICATION
@@ -86,7 +86,7 @@ const BriefingForm = () => {
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <Label htmlFor="parentAssetCode" className="text-[#A1A1AA] mb-2 block text-sm">
+                  <Label htmlFor="parentAssetCode" className="text-gray-600 mb-2 block text-sm">
                     Parent Asset Code
                   </Label>
                   <Input
@@ -95,12 +95,12 @@ const BriefingForm = () => {
                     placeholder="ML-2024-CORE"
                     value={formData.parentAssetCode}
                     onChange={(e) => handleInputChange('parentAssetCode', e.target.value)}
-                    className="bg-[#050505] border-white/10 text-white placeholder:text-[#A1A1AA]/50"
+                    className="bg-white border-gray-300 text-gray-900 placeholder:text-gray-400"
                   />
                 </div>
                 
                 <div>
-                  <Label htmlFor="assetCode" className="text-[#A1A1AA] mb-2 block text-sm">
+                  <Label htmlFor="assetCode" className="text-gray-600 mb-2 block text-sm">
                     Asset Code to be Updated
                   </Label>
                   <Input
@@ -109,7 +109,7 @@ const BriefingForm = () => {
                     placeholder="ML-2024-AD-01"
                     value={formData.assetCode}
                     onChange={(e) => handleInputChange('assetCode', e.target.value)}
-                    className="bg-[#050505] border-white/10 text-white placeholder:text-[#A1A1AA]/50"
+                    className="bg-white border-gray-300 text-gray-900 placeholder:text-gray-400"
                   />
                 </div>
               </div>
@@ -121,9 +121,9 @@ const BriefingForm = () => {
               transition={{ duration: 0.5, delay: 0.2 }}
               className="grid grid-cols-1 md:grid-cols-2 gap-8"
             >
-              <div className="bg-[#121212] border border-[#262626] rounded-lg p-8">
+              <div className="bg-white border border-gray-200 rounded-lg p-8 shadow-sm">
                 <h2
-                  className="text-2xl font-bold mb-6 tracking-tight"
+                  className="text-2xl font-bold mb-6 tracking-tight text-gray-900"
                   style={{ fontFamily: 'Outfit, sans-serif' }}
                 >
                   TECHNICAL SPECIFICATIONS
@@ -131,7 +131,7 @@ const BriefingForm = () => {
                 
                 <div className="space-y-6">
                   <div>
-                    <Label htmlFor="finishedSize" className="text-[#A1A1AA] mb-2 block text-sm">
+                    <Label htmlFor="finishedSize" className="text-gray-600 mb-2 block text-sm">
                       Finished Size
                     </Label>
                     <Select
@@ -141,11 +141,11 @@ const BriefingForm = () => {
                       <SelectTrigger
                         id="finishedSize"
                         data-testid="finished-size"
-                        className="bg-[#050505] border-white/10 text-white"
+                        className="bg-white border-gray-300 text-gray-900"
                       >
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="bg-[#121212] border-white/10 text-white">
+                      <SelectContent className="bg-white border-gray-300 text-gray-900">
                         <SelectItem value="A4 Full Page">A4 Full Page</SelectItem>
                         <SelectItem value="A3 Double Spread">A3 Double Spread</SelectItem>
                         <SelectItem value="Letter Size">Letter Size</SelectItem>
@@ -156,7 +156,7 @@ const BriefingForm = () => {
 
                   <div className="flex items-center gap-4">
                     <div className="flex-1">
-                      <Label htmlFor="liveHeight" className="text-[#A1A1AA] mb-2 block text-sm">
+                      <Label htmlFor="liveHeight" className="text-gray-600 mb-2 block text-sm">
                         Live Height
                       </Label>
                       <div className="relative">
@@ -166,16 +166,16 @@ const BriefingForm = () => {
                           type="number"
                           value={formData.liveHeight}
                           onChange={(e) => handleInputChange('liveHeight', e.target.value)}
-                          className="bg-[#050505] border-white/10 text-white pr-12"
+                          className="bg-white border-gray-300 text-gray-900 pr-12"
                         />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A1A1AA] text-sm">
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
                           MM
                         </span>
                       </div>
                     </div>
                     
                     <div className="flex-1">
-                      <Label htmlFor="liveWidth" className="text-[#A1A1AA] mb-2 block text-sm">
+                      <Label htmlFor="liveWidth" className="text-gray-600 mb-2 block text-sm">
                         Live Width
                       </Label>
                       <div className="relative">
@@ -185,9 +185,9 @@ const BriefingForm = () => {
                           type="number"
                           value={formData.liveWidth}
                           onChange={(e) => handleInputChange('liveWidth', e.target.value)}
-                          className="bg-[#050505] border-white/10 text-white pr-12"
+                          className="bg-white border-gray-300 text-gray-900 pr-12"
                         />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A1A1AA] text-sm">
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
                           MM
                         </span>
                       </div>
@@ -195,7 +195,7 @@ const BriefingForm = () => {
                   </div>
 
                   <div>
-                    <Label className="text-[#A1A1AA] mb-2 block text-sm">Bleed Needed?</Label>
+                    <Label className="text-gray-600 mb-2 block text-sm">Bleed Needed?</Label>
                     <div className="flex gap-4">
                       <button
                         type="button"
@@ -203,8 +203,8 @@ const BriefingForm = () => {
                         data-testid="bleed-yes"
                         className={`flex-1 py-2 px-4 rounded border transition-all ${
                           formData.bleedNeeded === 'Yes (3mm)'
-                            ? 'bg-[#00F0FF] text-[#050505] border-[#00F0FF] font-bold'
-                            : 'bg-[#050505] text-white border-white/10 hover:border-white/30'
+                            ? 'bg-blue-600 text-white border-blue-600 font-bold'
+                            : 'bg-white text-gray-900 border-gray-300 hover:border-blue-400'
                         }`}
                       >
                         Yes (3mm)
@@ -215,8 +215,8 @@ const BriefingForm = () => {
                         data-testid="bleed-no"
                         className={`flex-1 py-2 px-4 rounded border transition-all ${
                           formData.bleedNeeded === 'No'
-                            ? 'bg-white text-[#050505] border-white font-bold'
-                            : 'bg-[#050505] text-white border-white/10 hover:border-white/30'
+                            ? 'bg-gray-900 text-white border-gray-900 font-bold'
+                            : 'bg-white text-gray-900 border-gray-300 hover:border-gray-400'
                         }`}
                       >
                         No
@@ -225,7 +225,7 @@ const BriefingForm = () => {
                   </div>
 
                   <div>
-                    <Label className="text-[#A1A1AA] mb-2 block text-sm">Colors</Label>
+                    <Label className="text-gray-600 mb-2 block text-sm">Colors</Label>
                     <div className="flex gap-2">
                       {['CMYK', 'RGB', 'Pantone', 'B&W'].map((color) => (
                         <button
@@ -235,8 +235,8 @@ const BriefingForm = () => {
                           data-testid={`color-${color.toLowerCase()}`}
                           className={`px-4 py-2 rounded border text-sm transition-all ${
                             formData.colorMode === color
-                              ? 'bg-[#00F0FF] text-[#050505] border-[#00F0FF] font-bold'
-                              : 'bg-[#050505] text-white border-white/10 hover:border-white/30'
+                              ? 'bg-blue-600 text-white border-blue-600 font-bold'
+                              : 'bg-white text-gray-900 border-gray-300 hover:border-blue-400'
                           }`}
                         >
                           {color}
@@ -246,7 +246,7 @@ const BriefingForm = () => {
                   </div>
 
                   <div>
-                    <Label className="text-[#A1A1AA] mb-2 block text-sm">Aspect Ratio</Label>
+                    <Label className="text-gray-600 mb-2 block text-sm">Aspect Ratio</Label>
                     <div className="flex gap-4">
                       {['Portrait', 'Landscape'].map((ratio) => (
                         <button
@@ -256,8 +256,8 @@ const BriefingForm = () => {
                           data-testid={`aspect-${ratio.toLowerCase()}`}
                           className={`flex-1 py-2 px-4 rounded border transition-all ${
                             formData.aspectRatio === ratio
-                              ? 'bg-white text-[#050505] border-white font-bold'
-                              : 'bg-[#050505] text-white border-white/10 hover:border-white/30'
+                              ? 'bg-gray-900 text-white border-gray-900 font-bold'
+                              : 'bg-white text-gray-900 border-gray-300 hover:border-gray-400'
                           }`}
                         >
                           {ratio}
@@ -267,7 +267,7 @@ const BriefingForm = () => {
                   </div>
 
                   <div>
-                    <Label htmlFor="finalFileType" className="text-[#A1A1AA] mb-2 block text-sm">
+                    <Label htmlFor="finalFileType" className="text-gray-600 mb-2 block text-sm">
                       Final File Type
                     </Label>
                     <Select
@@ -277,11 +277,11 @@ const BriefingForm = () => {
                       <SelectTrigger
                         id="finalFileType"
                         data-testid="final-file-type"
-                        className="bg-[#050505] border-white/10 text-white"
+                        className="bg-white border-gray-300 text-gray-900"
                       >
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="bg-[#121212] border-white/10 text-white">
+                      <SelectContent className="bg-white border-gray-300 text-gray-900">
                         <SelectItem value="PDF/X-1a (Preferred)">PDF/X-1a (Preferred)</SelectItem>
                         <SelectItem value="PDF/X-4">PDF/X-4</SelectItem>
                         <SelectItem value="TIFF">TIFF</SelectItem>
@@ -293,9 +293,9 @@ const BriefingForm = () => {
               </div>
 
               <div className="space-y-8">
-                <div className="bg-[#121212] border border-[#262626] rounded-lg p-8">
+                <div className="bg-white border border-gray-200 rounded-lg p-8 shadow-sm">
                   <h2
-                    className="text-2xl font-bold mb-6 tracking-tight"
+                    className="text-2xl font-bold mb-6 tracking-tight text-gray-900"
                     style={{ fontFamily: 'Outfit, sans-serif' }}
                   >
                     TIMELINE & FULFILLMENT
@@ -303,7 +303,7 @@ const BriefingForm = () => {
                   
                   <div className="space-y-6">
                     <div>
-                      <Label htmlFor="deliveryDate" className="text-[#A1A1AA] mb-2 block text-sm">
+                      <Label htmlFor="deliveryDate" className="text-gray-600 mb-2 block text-sm">
                         Expected Delivery Date
                       </Label>
                       <Input
@@ -312,12 +312,12 @@ const BriefingForm = () => {
                         type="date"
                         value={formData.deliveryDate}
                         onChange={(e) => handleInputChange('deliveryDate', e.target.value)}
-                        className="bg-[#050505] border-white/10 text-white"
+                        className="bg-white border-gray-300 text-gray-900"
                       />
                     </div>
                     
                     <div>
-                      <Label htmlFor="smpcReference" className="text-[#A1A1AA] mb-2 block text-sm">
+                      <Label htmlFor="smpcReference" className="text-gray-600 mb-2 block text-sm">
                         SMPC / ISI Reference
                       </Label>
                       <Input
@@ -326,35 +326,35 @@ const BriefingForm = () => {
                         placeholder="Ref-990-22"
                         value={formData.smpcReference}
                         onChange={(e) => handleInputChange('smpcReference', e.target.value)}
-                        className="bg-[#050505] border-white/10 text-white placeholder:text-[#A1A1AA]/50"
+                        className="bg-white border-gray-300 text-gray-900 placeholder:text-gray-400"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="bg-[#121212] border border-[#262626] rounded-lg p-8">
+                <div className="bg-white border border-gray-200 rounded-lg p-8 shadow-sm">
                   <div className="flex items-center justify-between mb-4">
                     <h2
-                      className="text-xl font-bold tracking-tight"
+                      className="text-xl font-bold tracking-tight text-gray-900"
                       style={{ fontFamily: 'Outfit, sans-serif' }}
                     >
                       AI COPILOT
                     </h2>
-                    <Sparkles className="w-5 h-5 text-[#00F0FF]" />
+                    <Sparkles className="w-5 h-5 text-blue-600" />
                   </div>
                   
-                  <div className="bg-[#00F0FF]/10 border border-[#00F0FF]/20 rounded p-4 mb-4">
-                    <p className="text-sm text-[#00F0FF] font-medium">
+                  <div className="bg-blue-50 border border-blue-200 rounded p-4 mb-4">
+                    <p className="text-sm text-blue-700 font-medium">
                       Suggested Specs
                     </p>
-                    <p className="text-xs text-[#A1A1AA] mt-1">
+                    <p className="text-xs text-gray-600 mt-1">
                       Based on "A4" input: Recommend 300 DPI, CMYK (FOGRA39) profile for best print results.
                     </p>
                   </div>
 
-                  <div className="bg-white/5 border border-white/10 rounded p-4">
-                    <p className="text-sm text-white font-medium">Color Check</p>
-                    <p className="text-xs text-[#A1A1AA] mt-1">
+                  <div className="bg-gray-50 border border-gray-200 rounded p-4">
+                    <p className="text-sm text-gray-900 font-medium">Color Check</p>
+                    <p className="text-xs text-gray-600 mt-1">
                       Ensure all brand Cobalt accents are converted to Spot colors for high-end gloss finish.
                     </p>
                   </div>
@@ -366,10 +366,10 @@ const BriefingForm = () => {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.3 }}
-              className="bg-[#121212] border border-[#262626] rounded-lg p-8"
+              className="bg-white border border-gray-200 rounded-lg p-8 shadow-sm"
             >
               <h2
-                className="text-2xl font-bold mb-6 tracking-tight"
+                className="text-2xl font-bold mb-6 tracking-tight text-gray-900"
                 style={{ fontFamily: 'Outfit, sans-serif' }}
               >
                 REFERENCE MATERIALS
@@ -377,13 +377,13 @@ const BriefingForm = () => {
               
               <div
                 data-testid="upload-area"
-                className="border-2 border-dashed border-white/20 hover:border-white/50 rounded-lg p-12 text-center cursor-pointer transition-colors group"
+                className="border-2 border-dashed border-gray-300 hover:border-blue-400 rounded-lg p-12 text-center cursor-pointer transition-colors group"
               >
-                <Upload className="w-12 h-12 mx-auto mb-4 text-[#A1A1AA] group-hover:text-white transition-colors" />
-                <p className="text-lg font-medium mb-2" style={{ fontFamily: 'Outfit, sans-serif' }}>
+                <Upload className="w-12 h-12 mx-auto mb-4 text-gray-400 group-hover:text-blue-600 transition-colors" />
+                <p className="text-lg font-medium mb-2 text-gray-900" style={{ fontFamily: 'Outfit, sans-serif' }}>
                   Drag and drop assets here
                 </p>
-                <p className="text-sm text-[#A1A1AA]">
+                <p className="text-sm text-gray-600">
                   High-resolution brand logos, fonts, or existing mockups (Max 500MB)
                 </p>
               </div>
@@ -393,10 +393,10 @@ const BriefingForm = () => {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.4 }}
-              className="bg-[#121212] border border-[#262626] rounded-lg p-8"
+              className="bg-white border border-gray-200 rounded-lg p-8 shadow-sm"
             >
               <h2
-                className="text-2xl font-bold mb-6 tracking-tight"
+                className="text-2xl font-bold mb-6 tracking-tight text-gray-900"
                 style={{ fontFamily: 'Outfit, sans-serif' }}
               >
                 ADDITIONAL PRODUCTION INSTRUCTIONS
@@ -407,7 +407,7 @@ const BriefingForm = () => {
                 placeholder="Mention specific finishing details like UV spot, foil, or specific paper stock requirements..."
                 value={formData.additionalInstructions}
                 onChange={(e) => handleInputChange('additionalInstructions', e.target.value)}
-                className="bg-[#050505] border-white/10 text-white placeholder:text-[#A1A1AA]/50 min-h-[120px]"
+                className="bg-white border-gray-300 text-gray-900 placeholder:text-gray-400 min-h-[120px]"
               />
             </motion.div>
 
@@ -416,7 +416,7 @@ const BriefingForm = () => {
                 type="button"
                 variant="outline"
                 data-testid="save-draft-btn"
-                className="bg-transparent border-white/20 text-white hover:bg-white/5 px-8 py-6"
+                className="bg-white border-gray-300 text-gray-900 hover:bg-gray-50 px-8 py-6"
               >
                 Save as Draft
               </Button>
@@ -424,7 +424,7 @@ const BriefingForm = () => {
               <Button
                 type="submit"
                 data-testid="submit-briefing-btn"
-                className="bg-[#00F0FF] text-[#050505] hover:bg-[#00F0FF]/90 px-10 py-6 text-base font-bold"
+                className="bg-blue-600 text-white hover:bg-blue-700 px-10 py-6 text-base font-bold"
                 style={{ fontFamily: 'Outfit, sans-serif' }}
               >
                 Submit Briefing →
@@ -434,11 +434,11 @@ const BriefingForm = () => {
         </div>
       </div>
 
-      <footer className="border-t border-white/5 py-8 px-6 mt-16">
-        <div className="max-w-7xl mx-auto flex items-center justify-center gap-8 text-sm text-[#A1A1AA]">
-          <a href="#" className="hover:text-white transition-colors">PRIVACY POLICY</a>
-          <a href="#" className="hover:text-white transition-colors">TERMS OF SERVICE</a>
-          <a href="#" className="hover:text-white transition-colors">SUPPORT</a>
+      <footer className="border-t border-gray-200 py-8 px-6 mt-16">
+        <div className="max-w-7xl mx-auto flex items-center justify-center gap-8 text-sm text-gray-500">
+          <a href="#" className="hover:text-gray-900 transition-colors">PRIVACY POLICY</a>
+          <a href="#" className="hover:text-gray-900 transition-colors">TERMS OF SERVICE</a>
+          <a href="#" className="hover:text-gray-900 transition-colors">SUPPORT</a>
         </div>
       </footer>
     </div>
