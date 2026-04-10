@@ -21,6 +21,10 @@ const DigitalBriefingForm_Website = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const assetName = location.state?.asset || 'Website';
+  const multiFormFlow = location.state?.multiFormFlow || false;
+  const selectedAssets = location.state?.selectedAssets || [];
+  const currentIndex = location.state?.currentIndex || 0;
+  const totalForms = location.state?.totalForms || 1;
 
   const [formData, setFormData] = useState({
     assetTypes: [],
@@ -69,7 +73,19 @@ const DigitalBriefingForm_Website = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    navigate('/thank-you', { state: { formData, assetName } });
+    
+    if (multiFormFlow && currentIndex < totalForms - 1) {
+      // More forms to fill, go to next one
+      navigate('/multi-form-flow', {
+        state: {
+          selectedAssets,
+          currentIndex: currentIndex + 1,
+        },
+      });
+    } else {
+      // Last form or single form, go to thank you
+      navigate('/thank-you', { state: { formData, assetName, multiForm: multiFormFlow, totalForms } });
+    }
   };
 
   return (
@@ -86,7 +102,7 @@ const DigitalBriefingForm_Website = () => {
           >
             <Button
               variant="ghost"
-              onClick={() => navigate('/digital-asset-selection')}
+              onClick={() => navigate(multiFormFlow ? '/combined-asset-selection' : '/digital-asset-selection')}
               data-testid="back-to-asset-selection"
               className="mb-4 text-gray-600 hover:text-gray-900 hover:bg-gray-100"
             >
@@ -94,7 +110,17 @@ const DigitalBriefingForm_Website = () => {
               Back to Asset Selection
             </Button>
             
-          >
+            {multiFormFlow && (
+              <div className="mb-6 inline-flex items-center gap-2 px-4 py-2 bg-blue-50 border border-blue-200 rounded-full">
+                <span className="text-sm font-medium text-blue-700">
+                  Form {currentIndex + 1} of {totalForms}
+                </span>
+                <span className="text-xs text-blue-600">
+                  • {assetName}
+                </span>
+              </div>
+            )}
+            
             <div className="inline-flex items-center px-4 py-2 bg-blue-50 rounded-full mb-4 text-sm font-medium text-blue-600">
               DIGITAL • WEBSITE
             </div>

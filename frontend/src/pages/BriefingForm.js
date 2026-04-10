@@ -74,7 +74,7 @@ const BriefingForm = () => {
           >
             <Button
               variant="ghost"
-              onClick={() => navigate('/asset-selection')}
+              onClick={() => navigate(multiFormFlow ? '/combined-asset-selection' : '/asset-selection')}
               data-testid="back-to-asset-selection"
               className="mb-4 text-gray-600 hover:text-gray-900 hover:bg-gray-100"
             >

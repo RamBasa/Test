@@ -171,7 +171,7 @@ const DigitalBriefingForm_Banner = () => {
           >
             <Button
               variant="ghost"
-              onClick={() => navigate('/digital-asset-selection')}
+              onClick={() => navigate(multiFormFlow ? '/combined-asset-selection' : '/digital-asset-selection')}
               data-testid="back-to-asset-selection"
               className="mb-4 text-gray-600 hover:text-gray-900 hover:bg-gray-100"
             >
