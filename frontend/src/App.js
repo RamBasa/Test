@@ -6,6 +6,10 @@ import AssetTypeSelection from '@/pages/AssetTypeSelection';
 import DigitalAssetTypeSelection from '@/pages/DigitalAssetTypeSelection';
 import BriefingForm from '@/pages/BriefingForm';
 import DigitalBriefingForm_Banner from '@/pages/DigitalBriefingForm_Banner';
+import DigitalBriefingForm_Emailer from '@/pages/DigitalBriefingForm_Emailer';
+import DigitalBriefingForm_LandingPage from '@/pages/DigitalBriefingForm_LandingPage';
+import DigitalBriefingForm_Website from '@/pages/DigitalBriefingForm_Website';
+import DigitalBriefingForm_ELearning from '@/pages/DigitalBriefingForm_ELearning';
 import ThankYou from '@/pages/ThankYou';
 import YourSubmissions from '@/pages/YourSubmissions';
 
@@ -19,6 +23,10 @@ function App() {
           <Route path="/digital-asset-selection" element={<DigitalAssetTypeSelection />} />
           <Route path="/briefing-form" element={<BriefingForm />} />
           <Route path="/digital-briefing-banner" element={<DigitalBriefingForm_Banner />} />
+          <Route path="/digital-briefing-emailer" element={<DigitalBriefingForm_Emailer />} />
+          <Route path="/digital-briefing-landing-page" element={<DigitalBriefingForm_LandingPage />} />
+          <Route path="/digital-briefing-website" element={<DigitalBriefingForm_Website />} />
+          <Route path="/digital-briefing-elearning" element={<DigitalBriefingForm_ELearning />} />
           <Route path="/thank-you" element={<ThankYou />} />
           <Route path="/submissions" element={<YourSubmissions />} />
         </Routes>

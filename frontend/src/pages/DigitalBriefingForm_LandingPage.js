@@ -75,7 +75,17 @@ const DigitalBriefingForm_LandingPage = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="text-center mb-12"
+            className="text-center mb-8"
+            <Button
+              variant="ghost"
+              onClick={() => navigate('/digital-asset-selection')}
+              data-testid="back-to-asset-selection"
+              className="mb-4 text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Asset Selection
+            </Button>
+            
           >
             <div className="inline-flex items-center px-4 py-2 bg-blue-50 rounded-full mb-4 text-sm font-medium text-blue-600">
               DIGITAL • LANDING PAGE

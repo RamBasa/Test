@@ -48,12 +48,16 @@ const DigitalAssetTypeSelection = () => {
     const asset = assetTypes.find(a => a.id === selectedAsset);
     
     // Route to specific briefing form based on asset type
-    if (selectedAsset === 'banner') {
-      navigate('/digital-briefing-banner', { state: { asset: asset?.name } });
-    } else {
-      // For now, other forms will be created later
-      navigate('/digital-briefing-banner', { state: { asset: asset?.name, comingSoon: true } });
-    }
+    const routeMap = {
+      'banner': '/digital-briefing-banner',
+      'emailer': '/digital-briefing-emailer',
+      'landing-page': '/digital-briefing-landing-page',
+      'website': '/digital-briefing-website',
+      'e-learning': '/digital-briefing-elearning'
+    };
+    
+    const route = routeMap[selectedAsset] || '/digital-briefing-banner';
+    navigate(route, { state: { asset: asset?.name } });
   };
 
   return (

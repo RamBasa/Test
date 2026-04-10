@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '@/components/Navbar';
-import { Upload, Sparkles } from 'lucide-react';
+import { Upload, Sparkles, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -54,8 +54,18 @@ const BriefingForm = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="text-center mb-12"
+            className="text-center mb-8"
           >
+            <Button
+              variant="ghost"
+              onClick={() => navigate('/asset-selection')}
+              data-testid="back-to-asset-selection"
+              className="mb-4 text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Asset Selection
+            </Button>
+            
             <h1
               className="text-5xl sm:text-6xl font-bold mb-4 tracking-tight text-gray-900"
               style={{ fontFamily: 'Outfit, sans-serif' }}

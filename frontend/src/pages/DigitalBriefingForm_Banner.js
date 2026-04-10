@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '@/components/Navbar';
 import FileUploadModal from '@/components/FileUploadModal';
-import { Upload, Sparkles, FileText } from 'lucide-react';
+import { Upload, Sparkles, FileText, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -151,8 +151,18 @@ const DigitalBriefingForm_Banner = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="text-center mb-12"
+            className="text-center mb-8"
           >
+            <Button
+              variant="ghost"
+              onClick={() => navigate('/digital-asset-selection')}
+              data-testid="back-to-asset-selection"
+              className="mb-4 text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Asset Selection
+            </Button>
+            
             <div className="inline-flex items-center px-4 py-2 bg-blue-50 rounded-full mb-4 text-sm font-medium text-blue-600">
               DIGITAL • BANNER
             </div>
@@ -758,33 +768,114 @@ const DigitalBriefingForm_Banner = () => {
                 SYSTEM REQUIREMENTS
               </h2>
               
-              <div className="grid grid-cols-2 gap-6">
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <Label className="text-gray-600 mb-2 block text-sm font-medium">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <Label htmlFor="acidTesting" className="text-gray-600 mb-2 block text-sm font-medium">
                     Acid Testing Requirement
                   </Label>
-                  <p className="text-lg font-bold text-gray-900">No</p>
+                  <Select
+                    value={formData.acidTesting}
+                    onValueChange={(value) => handleInputChange('acidTesting', value)}
+                  >
+                    <SelectTrigger
+                      id="acidTesting"
+                      data-testid="acid-testing"
+                      className="bg-white border-gray-300 text-gray-900"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white border-gray-300 text-gray-900">
+                      <SelectItem value="Yes">Yes</SelectItem>
+                      <SelectItem value="No">No</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <Label className="text-gray-600 mb-2 block text-sm font-medium">
+                <div>
+                  <Label htmlFor="crmTool" className="text-gray-600 mb-2 block text-sm font-medium">
                     CRM Tool
                   </Label>
-                  <p className="text-lg font-bold text-gray-900">No</p>
+                  <Select
+                    value={formData.crmTool}
+                    onValueChange={(value) => handleInputChange('crmTool', value)}
+                  >
+                    <SelectTrigger
+                      id="crmTool"
+                      data-testid="crm-tool"
+                      className="bg-white border-gray-300 text-gray-900"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white border-gray-300 text-gray-900">
+                      <SelectItem value="Yes">Yes</SelectItem>
+                      <SelectItem value="No">No</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {formData.crmTool === 'Yes' && (
+                    <Input
+                      placeholder="Enter CRM tool link"
+                      data-testid="crm-tool-link"
+                      className="mt-2 bg-white border-gray-300 text-gray-900 placeholder:text-gray-400"
+                    />
+                  )}
                 </div>
 
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <Label className="text-gray-600 mb-2 block text-sm font-medium">
+                <div>
+                  <Label htmlFor="cmsTool" className="text-gray-600 mb-2 block text-sm font-medium">
                     CMS Tool
                   </Label>
-                  <p className="text-lg font-bold text-gray-900">No</p>
+                  <Select
+                    value={formData.cmsTool}
+                    onValueChange={(value) => handleInputChange('cmsTool', value)}
+                  >
+                    <SelectTrigger
+                      id="cmsTool"
+                      data-testid="cms-tool"
+                      className="bg-white border-gray-300 text-gray-900"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white border-gray-300 text-gray-900">
+                      <SelectItem value="Yes">Yes</SelectItem>
+                      <SelectItem value="No">No</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {formData.cmsTool === 'Yes' && (
+                    <Input
+                      placeholder="Enter CMS tool link"
+                      data-testid="cms-tool-link"
+                      className="mt-2 bg-white border-gray-300 text-gray-900 placeholder:text-gray-400"
+                    />
+                  )}
                 </div>
 
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <Label className="text-gray-600 mb-2 block text-sm font-medium">
+                <div>
+                  <Label htmlFor="lmsTool" className="text-gray-600 mb-2 block text-sm font-medium">
                     LMS Tool
                   </Label>
-                  <p className="text-lg font-bold text-gray-900">No</p>
+                  <Select
+                    value={formData.lmsTool}
+                    onValueChange={(value) => handleInputChange('lmsTool', value)}
+                  >
+                    <SelectTrigger
+                      id="lmsTool"
+                      data-testid="lms-tool"
+                      className="bg-white border-gray-300 text-gray-900"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white border-gray-300 text-gray-900">
+                      <SelectItem value="Yes">Yes</SelectItem>
+                      <SelectItem value="No">No</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {formData.lmsTool === 'Yes' && (
+                    <Input
+                      placeholder="Enter LMS tool link"
+                      data-testid="lms-tool-link"
+                      className="mt-2 bg-white border-gray-300 text-gray-900 placeholder:text-gray-400"
+                    />
+                  )}
                 </div>
               </div>
             </motion.div>
