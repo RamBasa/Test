@@ -4,6 +4,8 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import CategorySelection from '@/pages/CategorySelection';
 import AssetTypeSelection from '@/pages/AssetTypeSelection';
 import DigitalAssetTypeSelection from '@/pages/DigitalAssetTypeSelection';
+import CombinedAssetTypeSelection from '@/pages/CombinedAssetTypeSelection';
+import MultiFormFlow from '@/pages/MultiFormFlow';
 import BriefingForm from '@/pages/BriefingForm';
 import DigitalBriefingForm_Banner from '@/pages/DigitalBriefingForm_Banner';
 import DigitalBriefingForm_Emailer from '@/pages/DigitalBriefingForm_Emailer';
@@ -21,6 +23,8 @@ function App() {
           <Route path="/" element={<CategorySelection />} />
           <Route path="/asset-selection" element={<AssetTypeSelection />} />
           <Route path="/digital-asset-selection" element={<DigitalAssetTypeSelection />} />
+          <Route path="/combined-asset-selection" element={<CombinedAssetTypeSelection />} />
+          <Route path="/multi-form-flow" element={<MultiFormFlow />} />
           <Route path="/briefing-form" element={<BriefingForm />} />
           <Route path="/digital-briefing-banner" element={<DigitalBriefingForm_Banner />} />
           <Route path="/digital-briefing-emailer" element={<DigitalBriefingForm_Emailer />} />

@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '@/components/Navbar';
-import { Book, Monitor, Video } from 'lucide-react';
+import { Book, Monitor, Video, Check } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 const CategorySelection = () => {
   const navigate = useNavigate();
+  const [selectedCategories, setSelectedCategories] = useState([]);
 
   const categories = [
     {
@@ -31,11 +33,28 @@ const CategorySelection = () => {
     },
   ];
 
-  const handleCategoryClick = (categoryId) => {
-    if (categoryId === 'print') {
-      navigate('/asset-selection', { state: { category: categoryId } });
-    } else if (categoryId === 'digital') {
-      navigate('/digital-asset-selection', { state: { category: categoryId } });
+  const handleCategoryToggle = (categoryId) => {
+    setSelectedCategories(prev => {
+      if (prev.includes(categoryId)) {
+        return prev.filter(id => id !== categoryId);
+      } else {
+        return [...prev, categoryId];
+      }
+    });
+  };
+
+  const handleContinue = () => {
+    if (selectedCategories.length === 0) return;
+    
+    // If both Digital and Print are selected, go to combined page
+    if (selectedCategories.includes('digital') && selectedCategories.includes('print')) {
+      navigate('/combined-asset-selection', { state: { categories: selectedCategories } });
+    }
+    // If only one category is selected, go to its specific page
+    else if (selectedCategories.includes('print')) {
+      navigate('/asset-selection', { state: { category: 'print' } });
+    } else if (selectedCategories.includes('digital')) {
+      navigate('/digital-asset-selection', { state: { category: 'digital' } });
     }
   };
 
@@ -68,22 +87,47 @@ const CategorySelection = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {categories.map((category, index) => {
               const Icon = category.icon;
+              const isSelected = selectedCategories.includes(category.id);
+              const isEnabled = category.id === 'digital' || category.id === 'print';
+              
               return (
                 <motion.div
                   key={category.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: index * 0.1 }}
-                  whileHover={{
+                  whileHover={isEnabled ? {
                     scale: 1.02,
                     boxShadow: '0 0 30px rgba(0, 120, 255, 0.2)',
-                  }}
+                  } : {}}
                   data-testid={category.testId}
-                  onClick={() => handleCategoryClick(category.id)}
-                  className="group relative bg-white border border-gray-200 rounded-lg p-12 cursor-pointer hover:border-blue-500 transition-all duration-300 min-h-[380px] flex flex-col items-center justify-center text-center shadow-sm hover:shadow-xl"
+                  onClick={() => isEnabled && handleCategoryToggle(category.id)}
+                  className={`group relative border rounded-lg p-12 min-h-[380px] flex flex-col items-center justify-center text-center shadow-sm transition-all duration-300 ${
+                    isEnabled ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
+                  } ${
+                    isSelected 
+                      ? 'bg-blue-50 border-blue-600 shadow-xl' 
+                      : 'bg-white border-gray-200 hover:border-blue-500 hover:shadow-xl'
+                  }`}
                 >
-                  <div className="mb-8 p-6 bg-gray-50 rounded-lg group-hover:bg-blue-50 transition-colors">
-                    <Icon className="w-12 h-12 text-gray-900 group-hover:text-blue-600 transition-colors" />
+                  {isSelected && (
+                    <div className="absolute top-4 right-4 w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center">
+                      <Check className="w-5 h-5 text-white" />
+                    </div>
+                  )}
+                  
+                  {!isEnabled && (
+                    <div className="absolute top-4 right-4 px-3 py-1 bg-gray-500 text-white text-xs font-bold rounded-full">
+                      COMING SOON
+                    </div>
+                  )}
+                  
+                  <div className={`mb-8 p-6 rounded-lg transition-colors ${
+                    isSelected ? 'bg-blue-100' : 'bg-gray-50 group-hover:bg-blue-50'
+                  }`}>
+                    <Icon className={`w-12 h-12 transition-colors ${
+                      isSelected ? 'text-blue-600' : 'text-gray-900 group-hover:text-blue-600'
+                    }`} />
                   </div>
                   
                   <h2
@@ -100,15 +144,40 @@ const CategorySelection = () => {
                     {category.description}
                   </p>
 
-                  <div className="mt-8">
-                    <span className="text-blue-600 text-sm font-medium group-hover:underline">
-                      Select Stream →
-                    </span>
-                  </div>
+                  {isEnabled && (
+                    <div className="mt-8">
+                      <span className={`text-sm font-medium ${
+                        isSelected ? 'text-blue-600' : 'text-blue-600 group-hover:underline'
+                      }`}>
+                        {isSelected ? 'Selected ✓' : 'Click to Select'}
+                      </span>
+                    </div>
+                  )}
                 </motion.div>
               );
             })}
           </div>
+
+          {selectedCategories.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="mt-12 flex flex-col items-center gap-4"
+            >
+              <div className="text-sm text-gray-600">
+                {selectedCategories.length} {selectedCategories.length === 1 ? 'category' : 'categories'} selected
+              </div>
+              <Button
+                onClick={handleContinue}
+                data-testid="continue-to-assets"
+                className="bg-blue-600 text-white hover:bg-blue-700 px-12 py-6 text-lg font-bold"
+                style={{ fontFamily: 'Outfit, sans-serif' }}
+              >
+                Continue to Asset Selection →
+              </Button>
+            </motion.div>
+          )}
 
           <div className="mt-20 flex items-center justify-center gap-12 text-xs text-gray-500 tracking-widest">
             <span>ISO-9001 COMPLIANT</span>
