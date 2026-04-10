@@ -34,6 +34,8 @@ const CategorySelection = () => {
   const handleCategoryClick = (categoryId) => {
     if (categoryId === 'print') {
       navigate('/asset-selection', { state: { category: categoryId } });
+    } else if (categoryId === 'digital') {
+      navigate('/digital-asset-selection', { state: { category: categoryId } });
     }
   };
 
