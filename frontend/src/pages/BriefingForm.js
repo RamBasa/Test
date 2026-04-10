@@ -19,6 +19,10 @@ const BriefingForm = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const assetName = location.state?.asset || 'Magazine Ads';
+  const multiFormFlow = location.state?.multiFormFlow || false;
+  const selectedAssets = location.state?.selectedAssets || [];
+  const currentIndex = location.state?.currentIndex || 0;
+  const totalForms = location.state?.totalForms || 1;
 
   const [formData, setFormData] = useState({
     parentAssetCode: '',
@@ -41,7 +45,19 @@ const BriefingForm = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    navigate('/thank-you', { state: { formData, assetName } });
+    
+    if (multiFormFlow && currentIndex < totalForms - 1) {
+      // More forms to fill, go to next one
+      navigate('/multi-form-flow', {
+        state: {
+          selectedAssets,
+          currentIndex: currentIndex + 1,
+        },
+      });
+    } else {
+      // Last form or single form, go to thank you
+      navigate('/thank-you', { state: { formData, assetName, multiForm: multiFormFlow, totalForms } });
+    }
   };
 
   return (
@@ -65,6 +81,17 @@ const BriefingForm = () => {
               <ArrowLeft className="w-4 h-4 mr-2" />
               Back to Asset Selection
             </Button>
+            
+            {multiFormFlow && (
+              <div className="mb-6 inline-flex items-center gap-2 px-4 py-2 bg-purple-50 border border-purple-200 rounded-full">
+                <span className="text-sm font-medium text-purple-700">
+                  Form {currentIndex + 1} of {totalForms}
+                </span>
+                <span className="text-xs text-purple-600">
+                  • {assetName}
+                </span>
+              </div>
+            )}
             
             <h1
               className="text-5xl sm:text-6xl font-bold mb-4 tracking-tight text-gray-900"

@@ -118,9 +118,17 @@ const CombinedAssetTypeSelection = () => {
   const handleContinue = () => {
     if (selectedAssets.length === 0) return;
     
-    // Navigate to form flow with selected assets
-    const selectedAssetObjects = allAssets.filter(asset => selectedAssets.includes(asset.id));
-    navigate('/multi-form-flow', { state: { selectedAssets: selectedAssetObjects, currentIndex: 0 } });
+    // Navigate to form flow with selected assets (without icon components)
+    const selectedAssetData = allAssets
+      .filter(asset => selectedAssets.includes(asset.id))
+      .map(asset => ({
+        id: asset.id,
+        name: asset.name,
+        category: asset.category,
+        description: asset.description,
+      }));
+    
+    navigate('/multi-form-flow', { state: { selectedAssets: selectedAssetData, currentIndex: 0 } });
   };
 
   const getCategoryBadgeColor = (category) => {
