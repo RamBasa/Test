@@ -3,11 +3,18 @@ import { motion } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '@/components/Navbar';
 import FileUploadModal from '@/components/FileUploadModal';
-import { Upload, FileText } from 'lucide-react';
+import { Upload, Sparkles, FileText, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 
 const DigitalBriefingForm_Website = () => {
@@ -76,6 +83,7 @@ const DigitalBriefingForm_Website = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
             className="text-center mb-8"
+          >
             <Button
               variant="ghost"
               onClick={() => navigate('/digital-asset-selection')}
