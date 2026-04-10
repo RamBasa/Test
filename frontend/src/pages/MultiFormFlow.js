@@ -43,6 +43,7 @@ const MultiFormFlow = () => {
       navigate(route, {
         state: {
           asset: currentAsset.name,
+          category: currentAsset.category, // Add category info
           multiFormFlow: true,
           selectedAssets,
           currentIndex,

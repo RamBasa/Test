@@ -102,12 +102,20 @@ const DigitalBriefingForm_Website = () => {
           >
             <Button
               variant="ghost"
-              onClick={() => navigate(multiFormFlow ? '/combined-asset-selection' : '/digital-asset-selection')}
-              data-testid="back-to-asset-selection"
+              onClick={() => {
+                if (multiFormFlow && currentIndex > 0) {
+                  navigate('/multi-form-flow', {
+                    state: { selectedAssets, currentIndex: currentIndex - 1 },
+                  });
+                } else {
+                  navigate(multiFormFlow ? '/combined-asset-selection' : '/digital-asset-selection');
+                }
+              }}
+              data-testid="back-button"
               className="mb-4 text-gray-600 hover:text-gray-900 hover:bg-gray-100"
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Asset Selection
+              {multiFormFlow && currentIndex > 0 ? 'Back to Previous Form' : 'Back to Asset Selection'}
             </Button>
             
             {multiFormFlow && (

@@ -19,6 +19,7 @@ const BriefingForm = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const assetName = location.state?.asset || 'Magazine Ads';
+  const category = location.state?.category || 'print';
   const multiFormFlow = location.state?.multiFormFlow || false;
   const selectedAssets = location.state?.selectedAssets || [];
   const currentIndex = location.state?.currentIndex || 0;
@@ -74,12 +75,20 @@ const BriefingForm = () => {
           >
             <Button
               variant="ghost"
-              onClick={() => navigate(multiFormFlow ? '/combined-asset-selection' : '/asset-selection')}
-              data-testid="back-to-asset-selection"
+              onClick={() => {
+                if (multiFormFlow && currentIndex > 0) {
+                  navigate('/multi-form-flow', {
+                    state: { selectedAssets, currentIndex: currentIndex - 1 },
+                  });
+                } else {
+                  navigate(multiFormFlow ? '/combined-asset-selection' : '/asset-selection');
+                }
+              }}
+              data-testid="back-button"
               className="mb-4 text-gray-600 hover:text-gray-900 hover:bg-gray-100"
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Asset Selection
+              {multiFormFlow && currentIndex > 0 ? 'Back to Previous Form' : 'Back to Asset Selection'}
             </Button>
             
             {multiFormFlow && (
@@ -93,6 +102,9 @@ const BriefingForm = () => {
               </div>
             )}
             
+            <div className="inline-flex items-center px-4 py-2 bg-emerald-50 rounded-full mb-4 text-sm font-medium text-emerald-600">
+              PRINT • {assetName.toUpperCase()}
+            </div>
             <h1
               className="text-5xl sm:text-6xl font-bold mb-4 tracking-tight text-gray-900"
               style={{ fontFamily: 'Outfit, sans-serif' }}
