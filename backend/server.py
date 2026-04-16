@@ -266,8 +266,11 @@ async def root():
 
 
 @api_router.post("/upload")
-async def upload_image(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+async def upload_image(background_tasks: BackgroundTasks, file: UploadFile = File(None)):
     """Upload an image and start the conversion pipeline."""
+    if file is None:
+        return {"error": "No file provided. Please upload an image."}
+
     # Validate file type
     allowed_types = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp', 'image/bmp']
     if file.content_type not in allowed_types:
