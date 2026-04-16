@@ -1,52 +1,159 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import { useState, useCallback, useEffect, useRef } from 'react';
+import '@/App.css';
+import axios from 'axios';
+import Header from './components/Header';
+import LeftPanel from './components/LeftPanel';
+import RightPanel from './components/RightPanel';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
+function App() {
+  const [currentJobId, setCurrentJobId] = useState(null);
+  const [jobData, setJobData] = useState(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [history, setHistory] = useState([]);
+  const pollingRef = useRef(null);
+
+  // Poll job status
+  const pollJob = useCallback(async (jobId) => {
     try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+      const res = await axios.get(`${API}/result/${jobId}`);
+      const data = res.data;
+      setJobData(data);
+
+      if (data.status === 'complete' || data.status === 'error') {
+        setIsProcessing(false);
+        if (pollingRef.current) {
+          clearInterval(pollingRef.current);
+          pollingRef.current = null;
+        }
+        // Refresh history
+        fetchHistory();
+      }
+    } catch (err) {
+      console.error('Poll error:', err);
+    }
+  }, []);
+
+  // Fetch history
+  const fetchHistory = async () => {
+    try {
+      const res = await axios.get(`${API}/history`);
+      setHistory(res.data);
+    } catch (err) {
+      console.error('History fetch error:', err);
     }
   };
 
+  // Upload handler
+  const handleUpload = useCallback(async (file) => {
+    // Clear previous polling
+    if (pollingRef.current) {
+      clearInterval(pollingRef.current);
+      pollingRef.current = null;
+    }
+
+    setIsProcessing(true);
+    setJobData(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await axios.post(`${API}/upload`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+
+      if (res.data.error) {
+        setJobData({ status: 'error', error: res.data.error, pipeline_step: 'Upload failed' });
+        setIsProcessing(false);
+        return;
+      }
+
+      const jobId = res.data.job_id;
+      setCurrentJobId(jobId);
+      setJobData({
+        status: 'queued',
+        pipeline_step: 'Queued for processing...',
+        structured_json: null,
+        html_output: null,
+        qc_report: null,
+        error: null
+      });
+
+      // Start polling
+      pollingRef.current = setInterval(() => pollJob(jobId), 2000);
+    } catch (err) {
+      console.error('Upload error:', err);
+      setJobData({
+        status: 'error',
+        error: err.response?.data?.error || 'Upload failed. Check backend connection.',
+        pipeline_step: 'Upload failed'
+      });
+      setIsProcessing(false);
+    }
+  }, [pollJob]);
+
+  // Select from history
+  const handleSelectHistory = useCallback(async (jobId) => {
+    if (pollingRef.current) {
+      clearInterval(pollingRef.current);
+      pollingRef.current = null;
+    }
+
+    setCurrentJobId(jobId);
+    setShowHistory(false);
+
+    try {
+      const res = await axios.get(`${API}/result/${jobId}`);
+      setJobData(res.data);
+      const isActive = ['queued', 'analyzing', 'generating', 'validating'].includes(res.data.status);
+      setIsProcessing(isActive);
+      if (isActive) {
+        pollingRef.current = setInterval(() => pollJob(jobId), 2000);
+      }
+    } catch (err) {
+      console.error('History select error:', err);
+    }
+  }, [pollJob]);
+
+  // Fetch history on mount
   useEffect(() => {
-    helloWorldApi();
+    fetchHistory();
+  }, []);
+
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (pollingRef.current) clearInterval(pollingRef.current);
+    };
   }, []);
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
-
-function App() {
-  return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+    <div className="h-screen w-full overflow-hidden bg-[#050505] text-[#FAFAFA] flex flex-col font-body" data-testid="app-container">
+      <Header
+        currentJobId={currentJobId}
+        currentJobStatus={jobData?.status}
+        onToggleHistory={() => setShowHistory(!showHistory)}
+        showHistory={showHistory}
+      />
+      <div className="flex flex-1 h-[calc(100vh-3.5rem)] overflow-hidden">
+        <LeftPanel
+          onUpload={handleUpload}
+          jobData={jobData}
+          isProcessing={isProcessing}
+          showHistory={showHistory}
+          history={history}
+          onSelectHistory={handleSelectHistory}
+          currentJobId={currentJobId}
+        />
+        <RightPanel
+          htmlOutput={jobData?.html_output}
+          status={jobData?.status}
+        />
+      </div>
     </div>
   );
 }
