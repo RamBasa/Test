@@ -30,6 +30,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from converter.image_to_html import convert_image_to_html
 from converter.image_to_emailer import (
+    _apply_preset,
     analyze_image_for_emailer,
     convert_image_to_emailer,
 )
@@ -110,6 +111,7 @@ class ExportZipRequest(BaseModel):
 class ImageToEmailerResponse(BaseModel):
     id: str
     html: str
+    html_universal: str
     mjml: str
     output_format: str
     preset: str
@@ -121,6 +123,16 @@ class ImageToEmailerResponse(BaseModel):
     components: List[str]
     preview_b64: str
     container_width: int
+
+
+class RestyleRequest(BaseModel):
+    html_universal: str
+    preset: str = "universal"
+
+
+class RestyleResponse(BaseModel):
+    html: str
+    preset: str
 
 
 class EmailerSlot(BaseModel):
@@ -288,6 +300,7 @@ async def image_to_emailer(
     return ImageToEmailerResponse(
         id=record.id,
         html=result.html,
+        html_universal=result.html_universal,
         mjml=result.mjml,
         output_format=result.output_format,
         preset=result.preset,
@@ -300,6 +313,21 @@ async def image_to_emailer(
         preview_b64=result.preview_b64,
         container_width=cw,
     )
+
+
+@api_router.post("/convert/emailer/restyle", response_model=RestyleResponse)
+async def emailer_restyle(body: RestyleRequest):
+    """Apply a different client preset to an already-generated baseline HTML.
+
+    Stateless — no OCR or layout work. Used for instant preset swaps from the UI.
+    """
+    preset = body.preset if body.preset in ("universal", "outlook", "gmail", "yahoo") else "universal"
+    if not body.html_universal or "<table" not in body.html_universal:
+        raise HTTPException(400, "html_universal is required and must contain a <table> baseline.")
+    if len(body.html_universal) > 2_000_000:
+        raise HTTPException(413, "html_universal too large")
+    styled = _apply_preset(body.html_universal, preset)
+    return RestyleResponse(html=styled, preset=preset)
 
 
 @api_router.post("/convert/pdf-to-image", response_model=PdfToImageResponse)

@@ -65,7 +65,8 @@ class AnalyzeResult:
 
 @dataclass
 class EmailResult:
-    html: str
+    html: str                    # styled per preset
+    html_universal: str          # baseline (preset=universal) — used for live restyle
     mjml: str
     output_format: str           # "html" or "mjml"
     preset: str                  # "universal" | "outlook" | "gmail" | "yahoo"
@@ -557,6 +558,7 @@ def convert_image_to_emailer(
     all_slots = slots + trailing_slots
 
     html = _assemble_html(blocks, all_slots, size, bg_color, container_width=container_width)
+    html_universal = html
     html = _apply_preset(html, preset)
     mjml = _build_mjml(blocks, all_slots, size, bg_color, container_width=container_width)
 
@@ -580,6 +582,7 @@ def convert_image_to_emailer(
 
     return EmailResult(
         html=html,
+        html_universal=html_universal,
         mjml=mjml,
         output_format=output_format,
         preset=preset,

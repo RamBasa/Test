@@ -13,6 +13,8 @@ import {
   Xmark,
   DragHandGesture,
   Refresh,
+  MagicWand,
+  Accessibility,
 } from "iconoir-react";
 import Dropzone from "../components/Dropzone";
 import { highlightHtml } from "../lib/highlight";
@@ -30,6 +32,75 @@ const FORMATS = [
   { id: "mjml", label: "MJML" },
 ];
 
+/* -------- Filename heuristics -------- */
+const HERO_RX = /\b(hero|banner|cover|main|top|masthead)\b/i;
+const LOGO_RX = /\b(logo|brand|mark|icon|wordmark)\b/i;
+const FOOTER_RX = /\b(footer|bottom|signoff|signature|outro)\b/i;
+const NUMBERED_RX =
+  /\b(feature|product|card|item|col|column|tile|section)[-_ ]?(\d+)\b/i;
+
+function stemOf(name) {
+  return name.replace(/\.[^.]+$/, "").toLowerCase();
+}
+
+function autoLabelAssignments(slots, files) {
+  /* Returns {slot_id: filename}. Never overwrites — caller merges on top of
+     existing assignments. Strategy:
+       1. footer* → last slot (bottom)
+       2. hero/banner/cover/top → largest slot by area
+       3. logo/brand → smallest slot (usually the logo is a small top element)
+       4. feature-1|product-1|... → Nth middle slot (skipping hero/logo)
+  */
+  if (!slots?.length || !files?.length) return {};
+  const out = {};
+  const usedFiles = new Set();
+  const usedSlots = new Set();
+
+  const byArea = [...slots].sort((a, b) => b.w_pct * b.h_pct - a.w_pct * a.h_pct);
+  const byY = [...slots].sort((a, b) => a.y_pct - b.y_pct);
+
+  const take = (slotId, filename) => {
+    if (!slotId || !filename) return;
+    if (usedSlots.has(slotId) || usedFiles.has(filename)) return;
+    out[slotId] = filename;
+    usedSlots.add(slotId);
+    usedFiles.add(filename);
+  };
+
+  // 1) footer → last slot
+  const footer = files.find((f) => FOOTER_RX.test(stemOf(f.name)));
+  if (footer) take(byY[byY.length - 1]?.id, footer.name);
+
+  // 2) hero/banner → largest slot
+  const hero = files.find((f) => HERO_RX.test(stemOf(f.name)));
+  if (hero) take(byArea[0]?.id, hero.name);
+
+  // 3) logo → smallest slot (if distinct from hero+footer)
+  const logo = files.find((f) => LOGO_RX.test(stemOf(f.name)));
+  if (logo) {
+    const smallest = [...byArea]
+      .reverse()
+      .find((s) => !usedSlots.has(s.id));
+    if (smallest) take(smallest.id, logo.name);
+  }
+
+  // 4) Numbered features → Nth remaining slot in Y-order
+  const numbered = files
+    .filter((f) => NUMBERED_RX.test(stemOf(f.name)))
+    .map((f) => {
+      const m = stemOf(f.name).match(NUMBERED_RX);
+      return { file: f, idx: m ? Number(m[2]) : 0 };
+    })
+    .sort((a, b) => a.idx - b.idx);
+  const remainingYSlots = byY.filter((s) => !usedSlots.has(s.id));
+  numbered.forEach((n, i) => {
+    const slot = remainingYSlots[i];
+    if (slot) take(slot.id, n.file.name);
+  });
+
+  return out;
+}
+
 export default function ImageToEmailerPage() {
   const [file, setFile] = useState(null);
   const [depImages, setDepImages] = useState([]); // File[]
@@ -38,13 +109,18 @@ export default function ImageToEmailerPage() {
   const [format, setFormat] = useState("html");
 
   const [analyzing, setAnalyzing] = useState(false);
-  const [analysis, setAnalysis] = useState(null); // {slots, preview_b64, image_width, image_height, blocks_count}
+  const [analysis, setAnalysis] = useState(null);
   const [assignments, setAssignments] = useState({}); // {slot_id: filename}
 
   const [loading, setLoading] = useState(false);
+  const [restyling, setRestyling] = useState(false);
   const [result, setResult] = useState(null);
   const [view, setView] = useState(MODES.PREVIEW);
   const [dragOverSlot, setDragOverSlot] = useState(null);
+
+  // Keyboard-accessible: armed filename is "picked up"; click slot to drop.
+  const [armedFilename, setArmedFilename] = useState(null);
+  const [srMessage, setSrMessage] = useState(""); // aria-live announcement
   const iframeRef = useRef(null);
 
   /* -------- Re-analyze every time the main file changes -------- */
@@ -53,6 +129,7 @@ export default function ImageToEmailerPage() {
       setAnalysis(null);
       setAssignments({});
       setResult(null);
+      setArmedFilename(null);
       return;
     }
     (async () => {
@@ -60,6 +137,7 @@ export default function ImageToEmailerPage() {
       setAnalysis(null);
       setAssignments({});
       setResult(null);
+      setArmedFilename(null);
       try {
         const fd = new FormData();
         fd.append("file", file);
@@ -93,7 +171,6 @@ export default function ImageToEmailerPage() {
     setDepImages((prev) => {
       const removed = prev[idx];
       if (removed) {
-        // Also drop any slot that pointed to this filename.
         setAssignments((a) => {
           const next = { ...a };
           for (const k of Object.keys(next)) {
@@ -101,14 +178,36 @@ export default function ImageToEmailerPage() {
           }
           return next;
         });
+        setArmedFilename((cur) => (cur === removed.name ? null : cur));
       }
       return prev.filter((_, i) => i !== idx);
     });
   }, []);
 
+  /* -------- Auto-label: filename heuristics -------- */
+  function handleAutoLabel() {
+    if (!analysis?.slots?.length) {
+      toast.error("No slots detected in this design.");
+      return;
+    }
+    if (!depImages.length) {
+      toast.error("Upload some dependent images first.");
+      return;
+    }
+    const guesses = autoLabelAssignments(analysis.slots, depImages);
+    if (!Object.keys(guesses).length) {
+      toast.message("No filename patterns matched — drag images onto slots to assign.");
+      return;
+    }
+    setAssignments((prev) => ({ ...guesses, ...prev })); // existing explicit wins
+    const msg = `Auto-labeled ${Object.keys(guesses).length} slot(s) from filenames.`;
+    toast.success(msg);
+    setSrMessage(msg);
+  }
+
   /* -------- Drag & drop: assign file -> slot -------- */
-  const handleSlotDrop = (slotId, filename) => {
-    if (!filename) return;
+  const assignToSlot = useCallback((slotId, filename) => {
+    if (!slotId || !filename) return;
     setAssignments((prev) => {
       const next = { ...prev };
       // If filename was assigned to another slot, swap it out.
@@ -118,6 +217,12 @@ export default function ImageToEmailerPage() {
       next[slotId] = filename;
       return next;
     });
+    setSrMessage(`Assigned ${filename} to ${slotId}.`);
+  }, []);
+
+  const handleSlotDrop = (slotId, filename) => {
+    if (!filename) return;
+    assignToSlot(slotId, filename);
     setDragOverSlot(null);
   };
 
@@ -127,7 +232,46 @@ export default function ImageToEmailerPage() {
       delete next[slotId];
       return next;
     });
+    setSrMessage(`Cleared ${slotId}.`);
   };
+
+  // Click-to-arm: toggle armed state for a file chip
+  const toggleArm = useCallback((filename) => {
+    setArmedFilename((cur) => {
+      const next = cur === filename ? null : filename;
+      setSrMessage(
+        next
+          ? `${filename} armed. Click a slot or press Enter on one to assign.`
+          : `Disarmed ${filename}.`
+      );
+      return next;
+    });
+  }, []);
+
+  // Slot click/keyboard → if armed, assign; else noop.
+  const handleSlotActivate = useCallback(
+    (slotId) => {
+      if (armedFilename) {
+        assignToSlot(slotId, armedFilename);
+        setArmedFilename(null);
+      } else {
+        setSrMessage("Pick up a dependent image first — click or focus a chip, then press Enter.");
+      }
+    },
+    [armedFilename, assignToSlot]
+  );
+
+  // Global Escape to disarm
+  useEffect(() => {
+    const h = (e) => {
+      if (e.key === "Escape" && armedFilename) {
+        setArmedFilename(null);
+        setSrMessage("Cancelled.");
+      }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [armedFilename]);
 
   /* -------- Generate -------- */
   async function handleGenerate() {
@@ -161,6 +305,27 @@ export default function ImageToEmailerPage() {
     }
   }
 
+  /* -------- Live preset swap (no regeneration) -------- */
+  const applyPresetLive = useCallback(
+    async (nextPreset) => {
+      setPreset(nextPreset);
+      if (!result?.html_universal) return; // pre-generation, just record the choice
+      setRestyling(true);
+      try {
+        const { data } = await axios.post(`${API}/convert/emailer/restyle`, {
+          html_universal: result.html_universal,
+          preset: nextPreset,
+        });
+        setResult((prev) => (prev ? { ...prev, html: data.html, preset: data.preset } : prev));
+      } catch (e) {
+        toast.error(e?.response?.data?.detail || "Restyle failed.");
+      } finally {
+        setRestyling(false);
+      }
+    },
+    [result]
+  );
+
   function handleCopy() {
     const code = result ? (format === "mjml" ? result.mjml : result.html) : "";
     if (!code) return;
@@ -184,7 +349,6 @@ export default function ImageToEmailerPage() {
     const isMjml = format === "mjml";
     if (isMjml) {
       zip.file("template.mjml", result.mjml);
-      // Also include the HTML as a convenience.
       zip.file("index.html", result.html);
     } else {
       zip.file("index.html", result.html);
@@ -205,7 +369,6 @@ export default function ImageToEmailerPage() {
     saveAs(blob, "emailer.zip");
   }
 
-  /* -------- Iframe preview srcDoc (swap filename refs with ObjectURLs) -------- */
   const srcDoc = useMemo(() => {
     if (!result?.html) return "";
     let out = result.html;
@@ -217,11 +380,7 @@ export default function ImageToEmailerPage() {
     return out;
   }, [result, depImages]);
 
-  const codeText = result
-    ? format === "mjml"
-      ? result.mjml
-      : result.html
-    : "";
+  const codeText = result ? (format === "mjml" ? result.mjml : result.html) : "";
   const highlighted = useMemo(() => (codeText ? highlightHtml(codeText) : ""), [codeText]);
 
   return (
@@ -229,6 +388,16 @@ export default function ImageToEmailerPage() {
       className="grid grid-cols-1 lg:grid-cols-[380px_1fr] min-h-[calc(100vh-64px)]"
       data-testid="image-emailer-page"
     >
+      {/* aria-live announcement for screen-reader users */}
+      <div
+        className="sr-only"
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid="emailer-aria-live"
+      >
+        {srMessage}
+      </div>
+
       {/* --------------- Control column --------------- */}
       <section className="border-r border-[var(--text-primary)] p-6 bg-[var(--bg-surface)] flex flex-col gap-5 overflow-y-auto">
         <div>
@@ -237,7 +406,7 @@ export default function ImageToEmailerPage() {
             IMAGE → EMAILER
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-3">
-            Table-based, email-client safe HTML. Drag dependent images onto the
+            Table-based, email-client safe HTML. Drag (or click-to-arm) images onto the
             detected slots for pixel-perfect control. Output as HTML or MJML.
           </p>
         </div>
@@ -266,32 +435,88 @@ export default function ImageToEmailerPage() {
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="overline">Dependent Images</span>
-            {depImages.length > 0 && (
-              <span className="mono text-[11px] text-[var(--text-secondary)]">
-                {depImages.length} file(s)
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {depImages.length > 0 && (
+                <span className="mono text-[11px] text-[var(--text-secondary)]">
+                  {depImages.length} file(s)
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleAutoLabel}
+                disabled={!analysis?.slots?.length || !depImages.length}
+                className="mono text-[10px] font-bold flex items-center gap-1 border border-[var(--text-primary)] px-2 py-1 hover:bg-[var(--text-primary)] hover:text-white disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--text-primary)] transition-colors"
+                data-testid="auto-label-btn"
+                title="Guess slot mapping from filenames (hero, logo, footer, feature-1, …)"
+              >
+                <MagicWand width={11} height={11} strokeWidth={1.8} />
+                AUTO-LABEL
+              </button>
+            </div>
           </div>
           <MultiDropzone onFiles={addDepImages} />
+
+          {armedFilename && (
+            <div
+              className="flex items-center justify-between gap-2 border border-[var(--ck-accent)] bg-[rgba(0,47,167,0.08)] px-3 py-2"
+              data-testid="armed-banner"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Accessibility width={14} height={14} strokeWidth={1.8} className="shrink-0" />
+                <span className="mono text-[11px] truncate">
+                  <b>{armedFilename}</b> armed — click a slot (or focus + Enter) to assign.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleArm(armedFilename)}
+                className="mono text-[10px] underline underline-offset-2"
+                data-testid="disarm-btn"
+              >
+                CANCEL (Esc)
+              </button>
+            </div>
+          )}
+
           {depImages.length > 0 && (
             <ul className="flex flex-col gap-1.5" data-testid="dep-image-list">
               {depImages.map((f, idx) => {
                 const assignedTo = Object.entries(assignments).find(
                   ([, v]) => v === f.name
                 )?.[0];
+                const armed = armedFilename === f.name;
                 return (
                   <li
                     key={`${f.name}-${idx}`}
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData("text/x-ck-image", f.name);
-                      e.dataTransfer.effectAllowed = "move";
-                    }}
-                    className="flex items-center justify-between border border-[var(--text-primary)] bg-white px-3 py-2 cursor-grab active:cursor-grabbing hover:bg-[var(--bg-main)] transition-colors"
+                    className={[
+                      "flex items-center justify-between border bg-white px-3 py-2 transition-colors",
+                      armed
+                        ? "border-[var(--ck-accent)] bg-[rgba(0,47,167,0.08)]"
+                        : "border-[var(--text-primary)] hover:bg-[var(--bg-main)]",
+                    ].join(" ")}
                     data-testid={`dep-image-chip-${idx}`}
-                    title="Drag onto a slot"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleArm(f.name)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          toggleArm(f.name);
+                        }
+                      }}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/x-ck-image", f.name);
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      className="flex items-center gap-2 min-w-0 cursor-pointer text-left"
+                      data-testid={`arm-chip-${idx}`}
+                      aria-pressed={armed}
+                      aria-label={`${f.name}, ${
+                        armed ? "armed" : "press Enter to arm"
+                      }${assignedTo ? `, currently assigned to ${assignedTo}` : ""}`}
+                    >
                       <DragHandGesture
                         width={14}
                         height={14}
@@ -311,14 +536,19 @@ export default function ImageToEmailerPage() {
                           {assignedTo.toUpperCase()}
                         </span>
                       )}
+                      {armed && (
+                        <span className="mono text-[10px] bg-[var(--ck-accent)] text-white px-1.5">
+                          ARMED
+                        </span>
+                      )}
                       <span className="mono text-[10px] text-[var(--text-secondary)]">
                         {(f.size / 1024).toFixed(0)}KB
                       </span>
-                    </div>
+                    </button>
                     <button
                       type="button"
                       onClick={() => removeDep(idx)}
-                      className="text-[var(--text-secondary)] hover:text-[var(--ck-danger)]"
+                      className="text-[var(--text-secondary)] hover:text-[var(--ck-danger)] shrink-0"
                       data-testid={`remove-dep-${idx}`}
                       aria-label={`Remove ${f.name}`}
                     >
@@ -329,17 +559,22 @@ export default function ImageToEmailerPage() {
               })}
             </ul>
           )}
+          <p className="text-[11px] text-[var(--text-secondary)] mt-1">
+            Two ways to assign: <b>drag</b> a file onto a slot, or <b>click to arm</b> then click a
+            slot. Keyboard: Tab to a chip, Enter to arm, Tab to a slot, Enter to drop.
+          </p>
         </div>
 
         {/* Preset */}
         <div className="flex flex-col gap-2">
-          <label className="overline">Client Preset</label>
+          <label className="overline">Client Preset {restyling && "· restyling…"}</label>
           <div className="grid grid-cols-2 gap-0 border border-[var(--text-primary)]" data-testid="preset-group">
             {PRESETS.map((p, i) => (
               <button
                 key={p.id}
                 type="button"
-                onClick={() => setPreset(p.id)}
+                onClick={() => applyPresetLive(p.id)}
+                disabled={restyling}
                 title={p.hint}
                 className={[
                   "text-[11px] font-bold tracking-[0.08em] uppercase py-2 px-2 transition-colors",
@@ -348,6 +583,7 @@ export default function ImageToEmailerPage() {
                   preset === p.id
                     ? "bg-[var(--ck-accent)] text-white"
                     : "bg-white text-[var(--text-primary)] hover:bg-[var(--bg-main)]",
+                  restyling ? "opacity-70 cursor-wait" : "",
                 ].join(" ")}
                 data-testid={`preset-${p.id}`}
               >
@@ -422,7 +658,7 @@ export default function ImageToEmailerPage() {
 
       {/* --------------- Preview / code column --------------- */}
       <section className="flex flex-col h-full min-h-[520px]" data-testid="emailer-output">
-        {/* Slot-mapping canvas (shown before generation, hidden after to make room for preview) */}
+        {/* Slot-mapping canvas shown before generation */}
         {analysis && !result && (
           <SlotMappingCanvas
             analysis={analysis}
@@ -432,6 +668,8 @@ export default function ImageToEmailerPage() {
             onDragOverSlot={setDragOverSlot}
             onDropOnSlot={handleSlotDrop}
             onClearSlot={clearSlot}
+            onActivateSlot={handleSlotActivate}
+            armedFilename={armedFilename}
           />
         )}
 
@@ -547,7 +785,7 @@ export default function ImageToEmailerPage() {
   );
 }
 
-/* -------- Slot mapping canvas (drag target overlay over the uploaded image) -------- */
+/* -------- Slot mapping canvas (drag + keyboard target overlay) -------- */
 function SlotMappingCanvas({
   analysis,
   assignments,
@@ -556,14 +794,16 @@ function SlotMappingCanvas({
   onDragOverSlot,
   onDropOnSlot,
   onClearSlot,
+  onActivateSlot,
+  armedFilename,
 }) {
   return (
     <div className="flex-1 relative bg-[var(--bg-main)] p-6 overflow-auto" data-testid="slot-canvas">
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <span className="overline">Step 2 · Map Images to Slots</span>
         <span className="mono text-[11px] text-[var(--text-secondary)]">
-          Drag a file chip from the left onto any dashed rectangle. Empty slots auto-fill by
-          top-to-bottom order when you generate.
+          Drag a chip onto a slot · or click a chip (Enter) to arm, then click a slot
+          {armedFilename ? ` · ${armedFilename} ARMED` : ""}
         </span>
       </div>
 
@@ -574,13 +814,27 @@ function SlotMappingCanvas({
           className="block w-full h-auto select-none pointer-events-none"
           data-testid="slot-canvas-image"
         />
-        {/* Slot overlays */}
-        {analysis.slots.map((s, i) => {
+        {analysis.slots.map((s) => {
           const active = dragOverSlot === s.id;
           const filename = assignments[s.id];
           return (
-            <div
+            <button
               key={s.id}
+              type="button"
+              role="button"
+              tabIndex={0}
+              aria-label={
+                filename
+                  ? `${s.id}, currently ${filename}, press Enter to replace with armed image`
+                  : `${s.id}, empty, press Enter to drop armed image`
+              }
+              onClick={() => onActivateSlot(s.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onActivateSlot(s.id);
+                }
+              }}
               onDragOver={(e) => {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = "move";
@@ -595,11 +849,14 @@ function SlotMappingCanvas({
                 }
               }}
               className={[
-                "absolute border-2 flex items-center justify-center text-center transition-colors",
+                "absolute border-2 flex items-center justify-center text-center transition-colors cursor-pointer",
+                "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ck-accent)] focus-visible:ring-offset-0",
                 active
                   ? "border-[var(--ck-accent)] bg-[rgba(0,47,167,0.15)]"
                   : filename
                   ? "border-solid border-[var(--ck-accent)] bg-[rgba(0,47,167,0.08)]"
+                  : armedFilename
+                  ? "border-dashed border-[var(--ck-accent)] bg-[rgba(0,47,167,0.04)] hover:bg-[rgba(0,47,167,0.12)]"
                   : "border-dashed border-[var(--text-primary)] bg-[rgba(255,255,255,0.5)] hover:bg-[rgba(0,47,167,0.05)]",
               ].join(" ")}
               style={{
@@ -607,15 +864,16 @@ function SlotMappingCanvas({
                 top: `${s.y_pct}%`,
                 width: `${s.w_pct}%`,
                 height: `${s.h_pct}%`,
+                padding: 0,
               }}
               data-testid={`slot-target-${s.id}`}
             >
-              <div className="flex flex-col items-center gap-1 px-2 pointer-events-auto">
+              <span className="flex flex-col items-center gap-1 px-2">
                 <span className="mono text-[11px] font-bold bg-[var(--text-primary)] text-white px-2 py-0.5">
                   {s.id.toUpperCase()}
                 </span>
                 {filename ? (
-                  <div className="flex items-center gap-1 bg-white border border-[var(--text-primary)] px-2 py-0.5">
+                  <span className="flex items-center gap-1 bg-white border border-[var(--text-primary)] px-2 py-0.5">
                     <span
                       className="mono text-[10px] max-w-[140px] truncate"
                       title={filename}
@@ -623,23 +881,34 @@ function SlotMappingCanvas({
                     >
                       {filename}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => onClearSlot(s.id)}
-                      className="text-[var(--text-secondary)] hover:text-[var(--ck-danger)]"
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onClearSlot(s.id);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onClearSlot(s.id);
+                        }
+                      }}
+                      className="text-[var(--text-secondary)] hover:text-[var(--ck-danger)] inline-flex items-center cursor-pointer focus:outline-none focus-visible:text-[var(--ck-danger)]"
                       aria-label={`Clear ${s.id}`}
                       data-testid={`clear-slot-${s.id}`}
                     >
                       <Xmark width={10} height={10} strokeWidth={2.2} />
-                    </button>
-                  </div>
+                    </span>
+                  </span>
                 ) : (
                   <span className="mono text-[10px] text-[var(--text-primary)] bg-white px-1.5 py-0.5 border border-[var(--text-primary)]">
-                    DROP IMAGE
+                    {armedFilename ? "DROP HERE" : "DROP IMAGE"}
                   </span>
                 )}
-              </div>
-            </div>
+              </span>
+            </button>
           );
         })}
       </div>

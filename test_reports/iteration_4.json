@@ -1,0 +1,97 @@
+{
+  "summary": "Comprehensive testing of Image→Emailer Iteration 4 features completed. All 22 backend API tests passed. All frontend flows verified: restyle endpoint, html_universal field, AUTO-LABEL button with filename heuristics, keyboard-accessible drag-drop (click-to-arm, Enter/Space to drop, Escape to cancel), aria-live announcements, live preset swap without regeneration.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_restyle_and_autolabel.py",
+    "/app/test_reports/pytest/pytest_results_iter4.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [
+    "/app/backend/tests/test_restyle_and_autolabel.py"
+  ],
+  "success_rate": {
+    "backend": "100% (22/22 tests passed)",
+    "frontend": "100% (all new features working correctly)"
+  },
+  "test_credentials": "No auth required - public app",
+  "seed_data_creation": "Created test assets: /tmp/hero-banner.png, /tmp/footer.png, /tmp/feature-1.png, /tmp/feature-2.png for auto-label heuristic testing. Used existing /tmp/design.png, /tmp/logo.png, /tmp/hero.png, /tmp/sample.pdf, /tmp/sample.eml",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Image→Emailer Iteration 4 features fully functional. New endpoint: POST /api/convert/emailer/restyle accepts {html_universal, preset} and returns {html, preset}. Presets: universal (passthrough), outlook (adds MSO conditionals + mso-line-height-rule), gmail (strips <style>), yahoo (border-collapse:separate). Invalid preset defaults to universal (not 400). Empty html_universal returns 400. HTML >2MB returns 413. image-to-emailer response now includes html_universal field (baseline HTML). Frontend: AUTO-LABEL button (data-testid=auto-label-btn) uses filename heuristics (hero/banner→largest slot, logo→smallest, footer→last, feature-N→Nth middle). Keyboard drag-drop: click chip to arm (armed-banner appears), click/Enter slot to drop, Escape cancels. aria-live region (emailer-aria-live) announces actions. Live preset swap calls /api/convert/emailer/restyle without re-uploading file.",
+  "tests_executed": {
+    "backend_api_tests": [
+      "POST /api/convert/emailer/restyle - universal passthrough unchanged ✓",
+      "POST /api/convert/emailer/restyle - outlook adds MSO conditionals ✓",
+      "POST /api/convert/emailer/restyle - gmail strips <style> ✓",
+      "POST /api/convert/emailer/restyle - yahoo has border-collapse:separate ✓",
+      "POST /api/convert/emailer/restyle - invalid preset returns universal (not 400) ✓",
+      "POST /api/convert/emailer/restyle - empty html_universal returns 400 ✓",
+      "POST /api/convert/emailer/restyle - html without <table> returns 400 ✓",
+      "POST /api/convert/emailer/restyle - HTML >2MB returns 413 ✓",
+      "POST /api/convert/image-to-emailer - response includes html_universal field ✓",
+      "html_universal is baseline (has <style>) even when preset=gmail ✓",
+      "Restyle consistency: outlook matches direct convert ✓",
+      "Restyle consistency: gmail matches direct convert ✓",
+      "Restyle consistency: yahoo matches direct convert ✓",
+      "Regression: GET /api/health ✓",
+      "Regression: GET /api/ ✓",
+      "Regression: POST /api/convert/image-to-html ✓",
+      "Regression: POST /api/convert/pdf-to-image ✓",
+      "Regression: POST /api/convert/eml-to-image ✓",
+      "Regression: POST /api/convert/emailer/analyze ✓",
+      "Regression: POST /api/convert/image-to-emailer ✓",
+      "Regression: POST /api/convert/export-zip ✓",
+      "Regression: GET /api/jobs/recent ✓"
+    ],
+    "frontend_ui_tests": [
+      "Image→Emailer page loads with data-testid=image-emailer-page ✓",
+      "AUTO-LABEL button (data-testid=auto-label-btn) exists and disabled initially ✓",
+      "aria-live region (data-testid=emailer-aria-live) exists ✓",
+      "Main design upload triggers analysis and slot canvas appears ✓",
+      "Dependent images upload creates chips (dep-image-chip-0, etc.) ✓",
+      "AUTO-LABEL button enabled after slots + depImages present ✓",
+      "AUTO-LABEL click assigns slots based on filename heuristics (hero-banner→slot-1, footer→slot-2) ✓",
+      "aria-live announces 'Auto-labeled 2 slot(s) from filenames.' ✓",
+      "Click-to-arm: clicking chip shows armed-banner ✓",
+      "aria-live announces 'logo.png armed. Click a slot or press Enter on one to assign.' ✓",
+      "Click same chip again disarms (armed-banner disappears) ✓",
+      "Keyboard arm: Enter key on chip arms it ✓",
+      "Keyboard drop: Enter key on slot-target assigns armed file ✓",
+      "aria-live announces 'Assigned logo.png to slot-1.' ✓",
+      "Escape key disarms armed chip ✓",
+      "Generate button produces output with preview/code buttons ✓",
+      "Live preset swap: Outlook preset shows MSO conditionals in code ✓",
+      "Live preset swap: Gmail preset strips <style> from code ✓",
+      "Live preset swap: Yahoo preset shows border-collapse:separate ✓",
+      "REMAP button returns to slot mapping canvas ✓",
+      "Existing tabs (Image→HTML, PDF→Image, EML→Image) still work ✓"
+    ]
+  },
+  "key_assertions_verified": {
+    "restyle_endpoint_all_4_presets": true,
+    "restyle_invalid_preset_returns_universal": true,
+    "restyle_empty_html_returns_400": true,
+    "restyle_oversized_returns_413": true,
+    "html_universal_in_response": true,
+    "html_universal_is_baseline": true,
+    "restyle_consistency_with_direct_convert": true,
+    "auto_label_button_disabled_until_ready": true,
+    "auto_label_filename_heuristics_work": true,
+    "click_to_arm_toggle_works": true,
+    "keyboard_arm_enter_works": true,
+    "keyboard_drop_enter_works": true,
+    "escape_disarms": true,
+    "aria_live_announcements": true,
+    "live_preset_swap_without_regeneration": true,
+    "all_regression_endpoints_working": true
+  }
+}
