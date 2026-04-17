@@ -57,3 +57,23 @@ and export to Excel & PDF.
 - Brief sharing / collaborators (multi-user on one brief)
 - Template editor (add/remove custom fields per team)
 - Version history for briefs and cost sheets
+
+## Implemented 2026-02 — Session 2 (P1 + P2)
+
+### New: multi-team spec sheet generation
+- `POST /api/briefs/upload` accepts `teams` CSV (or single `team`) — runs extraction per team in parallel with `asyncio.gather`, returns `{bundle_id, briefs:[...]}` for multi, or a single brief (backward compat).
+- `GET /api/bundles/{id}` returns all sibling briefs.
+- Workspace shows 3 team checkboxes (all on by default); bundled briefs get a top tab strip to switch between sibling spec sheets.
+
+### New: P1 features
+- **Sheet-to-team routing** (Excel only): `POST /api/briefs/preview` returns sheet names/headers/row counts; upload accepts `sheet_selection` JSON like `{digital: [...sheets], print: [...sheets]}`.
+- **Field mapping UI**: upload accepts `field_mapping` JSON `{sourceHeader: targetField}` — passed as LLM hint via `build_system_prompt`.
+- **Re-run extraction**: source file bytes are base64-stored on each brief (10 MB cap; excluded from all GET responses). `POST /api/briefs/{id}/reextract` re-parses and re-extracts (owner-only).
+
+### New: P2 features
+- **Live FX rate**: `GET /api/fx/eur-usd` fetches from https://open.er-api.com (no key); Cost Sheet has "Fetch live" button with source + timestamp display.
+- **Template editor**: per-user `user_templates` collection; `GET /api/templates` returns defaults merged with overrides (`is_custom` flag), `PUT /api/templates/{team}`, `DELETE /api/templates/{team}`. `line_id` always pinned. `extract_spec_sheet` accepts `schema_override` so user templates actually drive extractions.
+- **Brief sharing**: `POST /api/briefs/{id}/share` (emails + view/edit access), `DELETE /api/briefs/{id}/share/{email}`; `GET /api/briefs` returns owned + shared briefs with `is_owner` flag; PATCH permitted for `edit` access, 403 for `view`; DELETE owner-only. Archive surfaces a "Shared" badge and hides delete for non-owners.
+
+### Tested
+- testing_agent_v3 iteration_2: 23/23 backend + 100% frontend passed. All feature flows end-to-end verified.
