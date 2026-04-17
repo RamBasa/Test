@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 
 from converter.image_to_html import convert_image_to_html
+from converter.image_to_emailer import convert_image_to_emailer
 from converter.pdf_to_image import convert_pdf_to_images
 from converter.eml_to_image import convert_eml_to_image
 
@@ -54,7 +55,7 @@ logger = logging.getLogger("convertkit")
 # ----- Models -----
 class JobRecord(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    kind: Literal["image-to-html", "pdf-to-image", "eml-to-image"]
+    kind: Literal["image-to-html", "pdf-to-image", "eml-to-image", "image-to-emailer"]
     filename: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     meta: dict = Field(default_factory=dict)
@@ -100,6 +101,18 @@ class ExportZipRequest(BaseModel):
     filename: str = "conversion.zip"
     html: str
     css: Optional[str] = ""
+
+
+class ImageToEmailerResponse(BaseModel):
+    id: str
+    html: str
+    blocks_count: int
+    slots_count: int
+    assigned_images: List[str]
+    dominant_colors: List[str]
+    components: List[str]
+    preview_b64: str
+    container_width: int
 
 
 # ----- Helpers -----
@@ -159,6 +172,64 @@ async def image_to_html(
         blocks_count=result.blocks_count,
         preview_b64=result.preview_b64,
         framework=framework,
+    )
+
+
+@api_router.post("/convert/image-to-emailer", response_model=ImageToEmailerResponse)
+async def image_to_emailer(
+    file: UploadFile = File(...),
+    container_width: int = Form(600),
+    images: List[UploadFile] = File(default_factory=list),
+):
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "Empty file")
+    if len(data) > 12 * 1024 * 1024:
+        raise HTTPException(413, "Main image too large (max 12MB)")
+
+    # Collect only the filenames of dependent images (bytes stay on the client
+    # which bundles them into the ZIP). We accept them here for validation
+    # + so the HTML knows the names to reference.
+    image_names: List[str] = []
+    total_size = 0
+    for up in images:
+        chunk = await up.read()
+        total_size += len(chunk)
+        if total_size > 20 * 1024 * 1024:
+            raise HTTPException(413, "Dependent images total > 20MB")
+        name = (up.filename or "image.png").split("/")[-1].split("\\")[-1]
+        image_names.append(name)
+
+    try:
+        result = convert_image_to_emailer(
+            data,
+            dependent_image_names=image_names,
+            container_width=max(320, min(container_width, 900)),
+        )
+    except Exception as e:
+        logger.exception("image_to_emailer failed")
+        raise HTTPException(500, f"Conversion failed: {e}") from e
+
+    record = JobRecord(
+        kind="image-to-emailer",
+        filename=file.filename or "upload.png",
+        meta={
+            "blocks": result.blocks_count,
+            "slots": result.slots_count,
+            "assigned_images": result.assigned_images,
+        },
+    )
+    await _log_job(record)
+    return ImageToEmailerResponse(
+        id=record.id,
+        html=result.html,
+        blocks_count=result.blocks_count,
+        slots_count=result.slots_count,
+        assigned_images=result.assigned_images,
+        dominant_colors=result.dominant_colors,
+        components=result.components,
+        preview_b64=result.preview_b64,
+        container_width=max(320, min(container_width, 900)),
     )
 
 

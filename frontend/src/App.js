@@ -5,6 +5,7 @@ import { Toaster } from "sonner";
 import { GitCommit } from "iconoir-react";
 import Sidebar from "@/components/Sidebar";
 import ImageToHtmlPage from "@/pages/ImageToHtmlPage";
+import ImageToEmailerPage from "@/pages/ImageToEmailerPage";
 import PdfToImagePage from "@/pages/PdfToImagePage";
 import EmlToImagePage from "@/pages/EmlToImagePage";
 
@@ -57,6 +58,7 @@ function App() {
         <Shell>
           <Routes>
             <Route path="/" element={<ImageToHtmlPage />} />
+            <Route path="/emailer" element={<ImageToEmailerPage />} />
             <Route path="/pdf" element={<PdfToImagePage />} />
             <Route path="/eml" element={<EmlToImagePage />} />
           </Routes>

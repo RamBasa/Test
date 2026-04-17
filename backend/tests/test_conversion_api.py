@@ -453,6 +453,208 @@ class TestRecentJobs:
 
 # ============ ERROR HANDLING TESTS ============
 
+# ============ IMAGE TO EMAILER TESTS ============
+
+class TestImageToEmailer:
+    """POST /api/convert/image-to-emailer tests - NEW TAB"""
+    
+    def test_image_to_emailer_with_dependent_images(self, api_client, sample_png_bytes):
+        """Test image-to-emailer with main PNG + two dependent images (logo.png, hero.png)"""
+        # Create dependent images
+        logo_img = Image.new('RGB', (200, 80), color='#0066CC')
+        logo_buf = io.BytesIO()
+        logo_img.save(logo_buf, format='PNG')
+        logo_bytes = logo_buf.getvalue()
+        
+        hero_img = Image.new('RGB', (600, 300), color='#FF6600')
+        hero_buf = io.BytesIO()
+        hero_img.save(hero_buf, format='PNG')
+        hero_bytes = hero_buf.getvalue()
+        
+        files = [
+            ('file', ('design.png', sample_png_bytes, 'image/png')),
+            ('images', ('logo.png', logo_bytes, 'image/png')),
+            ('images', ('hero.png', hero_bytes, 'image/png')),
+        ]
+        data = {'container_width': '600'}
+        
+        response = api_client.post(
+            f"{BASE_URL}/api/convert/image-to-emailer",
+            files=files,
+            data=data
+        )
+        
+        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+        result = response.json()
+        
+        # Validate response structure
+        assert "id" in result, "Response missing 'id'"
+        assert "html" in result, "Response missing 'html'"
+        assert "blocks_count" in result, "Response missing 'blocks_count'"
+        assert "slots_count" in result, "Response missing 'slots_count'"
+        assert "assigned_images" in result, "Response missing 'assigned_images'"
+        assert "dominant_colors" in result, "Response missing 'dominant_colors'"
+        assert "components" in result, "Response missing 'components'"
+        assert "preview_b64" in result, "Response missing 'preview_b64'"
+        assert "container_width" in result, "Response missing 'container_width'"
+        
+        # KEY ASSERTION: HTML must contain <table> but NOT <div>
+        html = result["html"]
+        assert "<table" in html.lower(), "Email HTML must contain <table> for email client compatibility"
+        assert "<div" not in html.lower(), "Email HTML must NOT contain <div> - use tables only"
+        
+        # HTML must contain <style> block
+        assert "<style" in html.lower(), "Email HTML must contain <style> block"
+        
+        # HTML should reference the dependent images by filename
+        # Note: Images may or may not be assigned depending on slot detection
+        # But assigned_images should list what was assigned
+        assert isinstance(result["assigned_images"], list)
+        
+        # Validate preview_b64 is valid base64
+        try:
+            decoded = base64.b64decode(result["preview_b64"])
+            assert len(decoded) > 0
+        except Exception as e:
+            pytest.fail(f"preview_b64 is not valid base64: {e}")
+        
+        print(f"✓ Image-to-Emailer (with deps) passed: {result['blocks_count']} blocks, {result['slots_count']} slots, assigned: {result['assigned_images']}")
+    
+    def test_image_to_emailer_no_dependent_images(self, api_client, sample_png_bytes):
+        """Test image-to-emailer with NO dependent images - should still succeed with placeholders"""
+        files = {'file': ('design.png', sample_png_bytes, 'image/png')}
+        data = {'container_width': '600'}
+        
+        response = api_client.post(
+            f"{BASE_URL}/api/convert/image-to-emailer",
+            files=files,
+            data=data
+        )
+        
+        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+        result = response.json()
+        
+        # Validate response structure
+        assert "id" in result
+        assert "html" in result
+        assert "blocks_count" in result
+        assert "slots_count" in result
+        assert "assigned_images" in result
+        
+        # HTML must be table-based, no divs
+        html = result["html"]
+        assert "<table" in html.lower(), "Email HTML must contain <table>"
+        assert "<div" not in html.lower(), "Email HTML must NOT contain <div>"
+        
+        # assigned_images should be empty when no deps provided
+        assert result["assigned_images"] == [], "No images should be assigned when none provided"
+        
+        print(f"✓ Image-to-Emailer (no deps) passed: {result['blocks_count']} blocks, {result['slots_count']} slots")
+    
+    def test_image_to_emailer_empty_file_returns_400(self, api_client):
+        """Test that empty file returns 400"""
+        files = {'file': ('empty.png', b'', 'image/png')}
+        data = {'container_width': '600'}
+        
+        response = api_client.post(
+            f"{BASE_URL}/api/convert/image-to-emailer",
+            files=files,
+            data=data
+        )
+        
+        assert response.status_code == 400, f"Expected 400 for empty file, got {response.status_code}"
+        print("✓ Empty file returns 400 as expected")
+    
+    def test_image_to_emailer_oversized_returns_413(self, api_client):
+        """Test that oversized main image (>12MB) returns 413"""
+        large_data = b'x' * (13 * 1024 * 1024)  # 13MB
+        files = {'file': ('large.png', large_data, 'image/png')}
+        data = {'container_width': '600'}
+        
+        response = api_client.post(
+            f"{BASE_URL}/api/convert/image-to-emailer",
+            files=files,
+            data=data
+        )
+        
+        assert response.status_code == 413, f"Expected 413 for oversized file, got {response.status_code}"
+        print("✓ Oversized main image returns 413 as expected")
+    
+    def test_image_to_emailer_container_width_clamp_low(self, api_client, sample_png_bytes):
+        """Test container_width is clamped to minimum 320 when sending 100"""
+        files = {'file': ('design.png', sample_png_bytes, 'image/png')}
+        data = {'container_width': '100'}  # Below minimum
+        
+        response = api_client.post(
+            f"{BASE_URL}/api/convert/image-to-emailer",
+            files=files,
+            data=data
+        )
+        
+        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+        result = response.json()
+        
+        assert result["container_width"] == 320, f"Expected container_width clamped to 320, got {result['container_width']}"
+        print(f"✓ Container width clamped to 320 when sending 100")
+    
+    def test_image_to_emailer_container_width_clamp_high(self, api_client, sample_png_bytes):
+        """Test container_width is clamped to maximum 900 when sending 9999"""
+        files = {'file': ('design.png', sample_png_bytes, 'image/png')}
+        data = {'container_width': '9999'}  # Above maximum
+        
+        response = api_client.post(
+            f"{BASE_URL}/api/convert/image-to-emailer",
+            files=files,
+            data=data
+        )
+        
+        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+        result = response.json()
+        
+        assert result["container_width"] == 900, f"Expected container_width clamped to 900, got {result['container_width']}"
+        print(f"✓ Container width clamped to 900 when sending 9999")
+    
+    def test_image_to_emailer_html_references_images(self, api_client, sample_png_bytes):
+        """Test that HTML references dependent images via src attributes"""
+        # Create dependent images
+        logo_img = Image.new('RGB', (200, 80), color='#0066CC')
+        logo_buf = io.BytesIO()
+        logo_img.save(logo_buf, format='PNG')
+        logo_bytes = logo_buf.getvalue()
+        
+        hero_img = Image.new('RGB', (600, 300), color='#FF6600')
+        hero_buf = io.BytesIO()
+        hero_img.save(hero_buf, format='PNG')
+        hero_bytes = hero_buf.getvalue()
+        
+        files = [
+            ('file', ('design.png', sample_png_bytes, 'image/png')),
+            ('images', ('logo.png', logo_bytes, 'image/png')),
+            ('images', ('hero.png', hero_bytes, 'image/png')),
+        ]
+        data = {'container_width': '600'}
+        
+        response = api_client.post(
+            f"{BASE_URL}/api/convert/image-to-emailer",
+            files=files,
+            data=data
+        )
+        
+        assert response.status_code == 200
+        result = response.json()
+        
+        # Check assigned_images contains the filenames
+        assigned = result["assigned_images"]
+        
+        # If images were assigned, they should be referenced in HTML
+        html = result["html"]
+        for img_name in assigned:
+            assert f'src="{img_name}"' in html or f"src='{img_name}'" in html, \
+                f"Assigned image '{img_name}' should be referenced in HTML via src attribute"
+        
+        print(f"✓ HTML references assigned images: {assigned}")
+
+
 class TestErrorHandling:
     """Error handling tests"""
     

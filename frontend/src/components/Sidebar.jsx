@@ -1,9 +1,10 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
-import { Page, MultiplePages, Mail, InfoCircle } from "iconoir-react";
+import { Page, MultiplePages, Mail, InfoCircle, SendMail } from "iconoir-react";
 
 const items = [
   { to: "/", label: "Image → HTML", icon: Page, testid: "tab-image-html", end: true },
+  { to: "/emailer", label: "Image → Emailer", icon: SendMail, testid: "tab-image-emailer" },
   { to: "/pdf", label: "PDF → Image", icon: MultiplePages, testid: "tab-pdf-image" },
   { to: "/eml", label: "EML → Image", icon: Mail, testid: "tab-eml-image" },
 ];
