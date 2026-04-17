@@ -40,7 +40,12 @@ export default function Workspace() {
   const navigate = useNavigate();
 
   const [brief, setBrief] = useState(null);
-  const [team, setTeam] = useState(params.get("team") || "digital");
+  const initialTeams = () => {
+    const param = params.get("team");
+    if (param) return [param];
+    return ["digital", "print", "video"];
+  };
+  const [selectedTeams, setSelectedTeams] = useState(initialTeams);
   const [campaign, setCampaign] = useState("");
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -53,34 +58,55 @@ export default function Workspace() {
     if (!briefId) return;
     api.get(`/briefs/${briefId}`).then((r) => {
       setBrief(r.data);
-      setTeam(r.data.team);
+      setSelectedTeams([r.data.team]);
       setCampaign(r.data.campaign);
     });
   }, [briefId]);
+
+  const toggleTeam = (value) => {
+    setSelectedTeams((prev) =>
+      prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
+    );
+  };
 
   const handleUpload = useCallback(async () => {
     if (!file) {
       toast.error("Select a file first");
       return;
     }
+    if (selectedTeams.length === 0) {
+      toast.error("Select at least one team");
+      return;
+    }
     const fd = new FormData();
     fd.append("file", file);
-    fd.append("team", team);
+    fd.append("teams", selectedTeams.join(","));
     fd.append("campaign", campaign);
     setUploading(true);
     try {
       const { data } = await api.post("/briefs/upload", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      setBrief(data);
-      navigate(`/workspace/${data.id}`, { replace: true });
-      toast.success(`Extracted ${data.line_items?.length || 0} line items`);
+      // Multi-team response: { bundle_id, briefs: [...] }
+      if (data.bundle_id && Array.isArray(data.briefs)) {
+        const first = data.briefs[0];
+        navigate(`/workspace/${first.id}`, { replace: true });
+        toast.success(
+          `Generated ${data.briefs.length} spec sheets (${data.briefs
+            .map((b) => b.team)
+            .join(" · ")})`
+        );
+      } else {
+        setBrief(data);
+        navigate(`/workspace/${data.id}`, { replace: true });
+        toast.success(`Extracted ${data.line_items?.length || 0} line items`);
+      }
     } catch (err) {
       toast.error(err?.response?.data?.detail || "Upload failed");
     } finally {
       setUploading(false);
     }
-  }, [file, team, campaign, navigate]);
+  }, [file, selectedTeams, campaign, navigate]);
 
   const patchBrief = async (partial, silent = false) => {
     if (!brief) return;
@@ -163,7 +189,42 @@ export default function Workspace() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 h-full p-6 bg-slate-50/30">
+    <div className="flex flex-col h-full">
+      {isLoaded && brief.siblings && brief.siblings.length > 1 && (
+        <div
+          className="flex items-center gap-0 px-6 pt-4 border-b border-slate-200 bg-white"
+          data-testid="bundle-tabs"
+        >
+          <div className="overline text-[10px] mr-4 pb-2">Bundle</div>
+          {brief.siblings
+            .slice()
+            .sort((a, b) => a.team.localeCompare(b.team))
+            .map((sib) => {
+              const active = sib.id === brief.id;
+              const label =
+                teamOptions.find((t) => t.value === sib.team)?.label || sib.team;
+              return (
+                <button
+                  key={sib.id}
+                  data-testid={`bundle-tab-${sib.team}`}
+                  onClick={() => navigate(`/workspace/${sib.id}`)}
+                  className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                    active
+                      ? "border-slate-900 text-slate-900"
+                      : "border-transparent text-slate-500 hover:text-slate-900"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          <div className="ml-auto text-[11px] text-slate-500 pb-2 font-mono">
+            {brief.source_filename}
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-0 p-6 bg-slate-50/30 overflow-hidden">
       {/* LEFT — Ingestion + mapping */}
       <section className="lg:col-span-3 space-y-4 overflow-y-auto pr-1">
         <SectionHeader kicker="Ingestion" title="Upload media plan" />
@@ -207,19 +268,49 @@ export default function Workspace() {
 
         <div className="space-y-3">
           <div>
-            <Label className="overline text-[10px]">Target team</Label>
-            <Select value={team} onValueChange={setTeam}>
-              <SelectTrigger data-testid="team-select" className="mt-1.5 rounded-sm border-slate-300 h-10">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {teamOptions.map((t) => (
-                  <SelectItem key={t.value} value={t.value} data-testid={`team-option-${t.value}`}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label className="overline text-[10px]">Generate spec sheets for</Label>
+            <div className="mt-2 space-y-2" data-testid="teams-multiselect">
+              {teamOptions.map((t) => {
+                const checked = selectedTeams.includes(t.value);
+                return (
+                  <label
+                    key={t.value}
+                    data-testid={`team-checkbox-${t.value}`}
+                    className={`flex items-center gap-2.5 px-3 py-2 border rounded-sm cursor-pointer transition-colors ${
+                      checked
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="sr-only"
+                      checked={checked}
+                      onChange={() => toggleTeam(t.value)}
+                    />
+                    <span
+                      className={`w-4 h-4 flex items-center justify-center border ${
+                        checked ? "border-white bg-white" : "border-slate-400"
+                      }`}
+                    >
+                      {checked && (
+                        <svg className="w-3 h-3 text-slate-900" viewBox="0 0 20 20" fill="currentColor">
+                          <path
+                            fillRule="evenodd"
+                            d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                            clipRule="evenodd"
+                          />
+                        </svg>
+                      )}
+                    </span>
+                    <span className="text-sm font-medium">{t.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="mt-1.5 text-[11px] text-slate-500">
+              One file → spec sheets for every selected team, in parallel.
+            </div>
           </div>
           <div>
             <Label className="overline text-[10px]">Campaign name (optional)</Label>
@@ -233,19 +324,21 @@ export default function Workspace() {
           </div>
           <Button
             onClick={handleUpload}
-            disabled={!file || uploading}
+            disabled={!file || uploading || selectedTeams.length === 0}
             data-testid="extract-button"
             className="w-full h-10 rounded-sm bg-slate-900 hover:bg-slate-800 text-white"
           >
             {uploading ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Extracting…
+                Extracting {selectedTeams.length > 1 ? `for ${selectedTeams.length} teams` : "…"}
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4 mr-2" />
-                Auto-extract fields
+                {selectedTeams.length > 1
+                  ? `Generate ${selectedTeams.length} spec sheets`
+                  : "Auto-extract fields"}
               </>
             )}
           </Button>
@@ -470,6 +563,7 @@ export default function Workspace() {
           </div>
         )}
       </section>
+      </div>
     </div>
   );
 }

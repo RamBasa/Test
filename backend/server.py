@@ -122,13 +122,24 @@ async def list_templates(current: dict = Depends(get_current_user)):
 # ---------- Briefs ----------
 @api.post("/briefs/upload")
 async def upload_brief(
-    team: str = Form(...),
+    team: str = Form(""),
+    teams: str = Form(""),
     campaign: str = Form(""),
     file: UploadFile = File(...),
     current: dict = Depends(get_current_user),
 ):
-    if team not in TEAM_SCHEMAS:
-        raise HTTPException(status_code=400, detail="Invalid team")
+    # Determine team list: prefer `teams` (CSV), else fall back to single `team`.
+    team_list: List[str] = []
+    if teams:
+        team_list = [t.strip() for t in teams.split(",") if t.strip()]
+    elif team:
+        team_list = [team]
+    if not team_list:
+        raise HTTPException(status_code=400, detail="Select at least one team")
+    for t in team_list:
+        if t not in TEAM_SCHEMAS:
+            raise HTTPException(status_code=400, detail=f"Invalid team: {t}")
+
     content = await file.read()
     try:
         parsed = parse_file(file.filename, content)
@@ -136,38 +147,77 @@ async def upload_brief(
         raise HTTPException(status_code=400, detail=str(e))
 
     corpus = to_text_corpus(parsed)
-    session_id = str(uuid.uuid4())
-    try:
-        extracted = await extract_spec_sheet(team, corpus, session_id)
-    except Exception as e:
-        logging.exception("LLM extraction failed")
-        msg = str(e)
-        if "Budget" in msg or "budget" in msg or "quota" in msg.lower():
+    bundle_id = str(uuid.uuid4()) if len(team_list) > 1 else None
+
+    # Run extractions in parallel
+    import asyncio as _asyncio
+
+    async def _extract(t: str):
+        try:
+            return t, await extract_spec_sheet(t, corpus, str(uuid.uuid4())), None
+        except Exception as e:
+            return t, None, str(e)
+
+    results = await _asyncio.gather(*[_extract(t) for t in team_list])
+
+    # If all failed, surface the first error
+    if all(err is not None for _, _, err in results):
+        first_err = results[0][2] or "LLM extraction failed"
+        if "Budget" in first_err or "budget" in first_err or "quota" in first_err.lower():
             raise HTTPException(
                 status_code=402,
                 detail="LLM budget exceeded. Please top up your Emergent Universal Key from Profile → Universal Key → Add Balance.",
             )
-        raise HTTPException(status_code=500, detail=f"LLM extraction failed: {msg}")
+        raise HTTPException(status_code=500, detail=f"LLM extraction failed: {first_err}")
 
-    brief = {
-        "id": str(uuid.uuid4()),
-        "user_id": current["id"],
-        "campaign": campaign or extracted.get("campaign") or file.filename,
-        "team": team,
-        "source_filename": file.filename,
-        "source_type": parsed.get("type"),
-        "sheets_available": [s["name"] for s in parsed.get("sheets", [])] if parsed.get("type") == "excel" else [],
-        "line_items": extracted.get("line_items", []),
-        "validation_errors": extracted.get("validation_errors", []),
-        "cost_items": [],
-        "fx_rate": 1.08,
-        "notes": "",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-    }
-    await db.briefs.insert_one(brief.copy())
-    brief.pop("_id", None)
-    return brief
+    now_iso = datetime.now(timezone.utc).isoformat()
+    sheets_available = (
+        [s["name"] for s in parsed.get("sheets", [])]
+        if parsed.get("type") == "excel"
+        else []
+    )
+    created: List[Dict[str, Any]] = []
+    for t, extracted, err in results:
+        if err is not None:
+            continue  # skip failed teams in a multi-team upload
+        brief = {
+            "id": str(uuid.uuid4()),
+            "user_id": current["id"],
+            "bundle_id": bundle_id,
+            "campaign": campaign or extracted.get("campaign") or file.filename,
+            "team": t,
+            "source_filename": file.filename,
+            "source_type": parsed.get("type"),
+            "sheets_available": sheets_available,
+            "line_items": extracted.get("line_items", []),
+            "validation_errors": extracted.get("validation_errors", []),
+            "cost_items": [],
+            "fx_rate": 1.08,
+            "notes": "",
+            "created_at": now_iso,
+            "updated_at": now_iso,
+        }
+        await db.briefs.insert_one(brief.copy())
+        brief.pop("_id", None)
+        created.append(brief)
+
+    if not created:
+        raise HTTPException(status_code=500, detail="All team extractions failed")
+
+    # Backward-compatible: single-team request returns the brief directly.
+    if len(team_list) == 1 and not bundle_id:
+        return created[0]
+    return {"bundle_id": bundle_id, "briefs": created}
+
+
+@api.get("/bundles/{bundle_id}")
+async def get_bundle(bundle_id: str, current: dict = Depends(get_current_user)):
+    briefs = await db.briefs.find(
+        {"bundle_id": bundle_id, "user_id": current["id"]}, {"_id": 0}
+    ).to_list(10)
+    if not briefs:
+        raise HTTPException(status_code=404, detail="Bundle not found")
+    return {"bundle_id": bundle_id, "briefs": briefs}
 
 
 @api.get("/briefs")
@@ -185,6 +235,12 @@ async def get_brief(brief_id: str, current: dict = Depends(get_current_user)):
     )
     if not brief:
         raise HTTPException(status_code=404, detail="Brief not found")
+    if brief.get("bundle_id"):
+        siblings = await db.briefs.find(
+            {"bundle_id": brief["bundle_id"], "user_id": current["id"]},
+            {"_id": 0, "id": 1, "team": 1, "campaign": 1},
+        ).to_list(10)
+        brief["siblings"] = siblings
     return brief
 
 
