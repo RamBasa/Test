@@ -1,0 +1,125 @@
+{
+  "theme": "light",
+  "archetype": "Archetype 4: Swiss & High-Contrast",
+  "domain": "SaaS Developer Utility (Conversion Tool)",
+  "emotional_tone": "Objective, rigid, functional, precise, authoritative.",
+  "colors": {
+    "background": {
+      "main": "#FAFAFA",
+      "surface": "#FFFFFF",
+      "grid_lines": "#E5E5E5",
+      "texture": "url('https://static.prod-images.emergentagent.com/jobs/efd2ef98-9e46-4932-bb54-a81ba7c6d975/images/95f045682ee4539a08aa24741e4ea09b57e099a277078600ea87617b9d4a8c53.png')"
+    },
+    "text": {
+      "primary": "#0A0A0A",
+      "secondary": "#525252",
+      "tertiary": "#A3A3A3",
+      "inverse": "#FFFFFF"
+    },
+    "accents": {
+      "primary": "#002FA7",
+      "primary_hover": "#001B61",
+      "warning": "#FFD700",
+      "danger": "#FF3333",
+      "success": "#00C853"
+    },
+    "borders": {
+      "subtle": "#E5E5E5",
+      "hard": "#0A0A0A",
+      "focus": "#002FA7"
+    }
+  },
+  "typography": {
+    "strategy": "Swiss Brutalist (Tech/Art). Severe contrast in weights.",
+    "fonts": {
+      "heading": "'Chivo', sans-serif",
+      "body": "'IBM Plex Sans', sans-serif",
+      "mono": "'JetBrains Mono', monospace"
+    },
+    "scale": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl font-black tracking-tighter leading-none",
+      "h2": "text-2xl sm:text-3xl font-bold tracking-tight",
+      "h3": "text-xl font-bold tracking-tight",
+      "body": "text-base font-normal leading-relaxed",
+      "mono_small": "text-xs font-mono tracking-tight text-secondary",
+      "overline": "text-xs font-bold uppercase tracking-[0.2em]"
+    }
+  },
+  "spacing_and_layout": {
+    "strategy": "The 'Control Room' Grid - High density, precise correlation.",
+    "containers": "max-w-screen-2xl mx-auto w-full",
+    "grid": {
+      "base": "grid grid-cols-1 md:grid-cols-12 gap-0",
+      "sidebar": "col-span-1 md:col-span-2 or w-64 fixed",
+      "main": "col-span-1 md:col-span-10"
+    },
+    "padding": {
+      "standard": "p-6",
+      "generous": "p-12",
+      "massive": "p-24"
+    }
+  },
+  "surfaces": {
+    "strategy": "Grid Borders (The Technical Look). Expose the skeleton.",
+    "cards": "bg-surface border border-borders-hard rounded-none shadow-none",
+    "dropzone": "border-2 border-dashed border-borders-hard bg-background-main hover:bg-surface transition-colors duration-200 group relative overflow-hidden",
+    "panels": "border-r border-b border-borders-subtle bg-surface"
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-accents-primary text-text-inverse font-bold py-3 px-6 rounded-none border border-transparent hover:bg-accents-primary_hover transition-colors",
+      "secondary": "bg-surface text-text-primary font-bold py-3 px-6 rounded-none border border-borders-hard hover:bg-background-main transition-colors",
+      "ghost": "bg-transparent text-text-secondary hover:text-text-primary transition-colors"
+    },
+    "sidebar": {
+      "wrapper": "border-r border-borders-hard bg-surface h-screen flex flex-col",
+      "nav_item": "flex items-center gap-3 px-4 py-3 text-sm font-bold border-b border-borders-subtle hover:bg-background-main transition-colors",
+      "nav_item_active": "flex items-center gap-3 px-4 py-3 text-sm font-bold border-b border-borders-subtle bg-accents-primary text-text-inverse"
+    },
+    "inputs_and_settings": {
+      "wrapper": "flex flex-col gap-2",
+      "label": "font-mono text-xs text-text-secondary uppercase tracking-wider",
+      "select": "border border-borders-hard rounded-none py-2 px-3 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-accents-primary",
+      "slider": "w-full h-2 bg-background-grid_lines appearance-none rounded-none accent-accents-primary"
+    },
+    "code_editor": {
+      "wrapper": "font-mono text-sm bg-[#0A0A0A] text-[#E5E5E5] p-6 h-full overflow-auto border-t md:border-t-0 md:border-l border-borders-hard"
+    },
+    "preview_panel": {
+      "wrapper": "bg-background-main border border-borders-subtle relative h-full flex items-center justify-center overflow-auto",
+      "iframe_container": "w-full h-full bg-surface shadow-[0_0_40px_rgba(0,0,0,0.1)] border border-borders-subtle"
+    }
+  },
+  "animation_and_interaction": {
+    "hover_states": "Hard color inversions or border thickenings. No soft lifts.",
+    "transitions": "transition-all duration-150 ease-out",
+    "loading": "Use an ASCII-art style loader or a sharp linear progress bar anchored to the top of the pane. No soft spinning circles."
+  },
+  "icons": {
+    "library": "iconoir-react",
+    "style": "Technical, sharp, consistent stroke width (1.5px)",
+    "installation": "yarn add iconoir-react"
+  },
+  "media": {
+    "empty_state_graphic": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/efd2ef98-9e46-4932-bb54-a81ba7c6d975/images/3782d592b77ec47d2d39da9ee6e4dea53b422e915651c85e7718e9ee0403a7bc.png",
+      "description": "Abstract Swiss brutalism graphic to be used lightly inside the dropzone or as a watermark on empty states",
+      "category": "backgrounds"
+    },
+    "paper_texture": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/efd2ef98-9e46-4932-bb54-a81ba7c6d975/images/95f045682ee4539a08aa24741e4ea09b57e099a277078600ea87617b9d4a8c53.png",
+      "description": "Subtle light grey paper texture. Apply as a repeating background layer (`bg-[url(...)]`) on the main application wrapper (`bg-repeat opacity-40 mix-blend-multiply`) to kill the digital flatness.",
+      "category": "texture"
+    }
+  },
+  "instructions_to_main_agent": [
+    "1. STRUCTURE: Use a strictly functional 2-column or 3-column split-pane layout for the main interface. Avoid standard 'landing page' centering. Everything must feel like a dense, technical control room.",
+    "2. TYPOGRAPHY: Import 'Chivo', 'IBM Plex Sans', and 'JetBrains Mono' from Google Fonts. Use Chivo exclusively for headers and prominent UI labels. Use IBM Plex for body text, and JetBrains for code, inputs, and data.",
+    "3. BORDERS: Rely heavily on 1px solid borders (`border-black/10` or `border-black`) to separate panes, sidebars, and widgets. Do NOT use soft drop shadows to separate containers.",
+    "4. ACCESSIBILITY & CONTRAST: Ensure all text over backgrounds hits 4.5:1. Primary action buttons must be solid #002FA7 with stark white text.",
+    "5. INTERACTIVE LOGIC: Use Shadcn components for complex logic (Select, Tabs, Slider) but heavily strip their default styling. Remove rounded corners (`rounded-none`), replace soft rings with hard solid borders.",
+    "6. SPLIT VIEW (IMAGE->HTML): Provide a horizontal or vertical split in the main area: Top/Left for the Live HTML Preview, Bottom/Right for the Code Generator panel. Use Monaco Editor or a heavily styled syntax highlighter block.",
+    "7. FILE UPLOAD: The dropzone should be massive, unapologetic. Use dashed 2px borders. On hover or active drag, invert its colors or fill it with #002FA7 at 10% opacity.",
+    "8. TESTS: Add `data-testid` attributes to every button, tab, and form input (e.g., `data-testid='tab-image-html'`, `data-testid='upload-dropzone'`)."
+  ]
+}
