@@ -9,7 +9,9 @@ import {
   FileSpreadsheet,
   Loader2,
   Plus,
+  RefreshCw,
   Save,
+  Share2,
   Sparkles,
   Trash2,
   UploadCloud,
@@ -18,6 +20,7 @@ import api, { API } from "../lib/api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import ShareDialog from "../components/ShareDialog";
 import {
   Select,
   SelectContent,
@@ -30,6 +33,15 @@ const teamOptions = [
   { value: "digital", label: "Digital Production" },
   { value: "print", label: "Print Production" },
   { value: "video", label: "Video / Moving Image" },
+];
+
+// Superset of target spec-sheet fields across all 3 teams.
+const MAPPING_TARGETS = [
+  "campaign", "platform", "placement", "format", "dimensions",
+  "aspect_ratio", "duration", "resolution", "file_type", "max_weight",
+  "frame_rate", "codec", "audio", "trim_size", "bleed", "safe_area",
+  "color_profile", "resolution_dpi", "language", "market",
+  "start_date", "end_date", "deadline", "publication", "notes",
 ];
 
 const ACCEPT = ".xlsx,.xls,.xlsm,.docx,.pdf,.pptx";
@@ -48,11 +60,32 @@ export default function Workspace() {
   const [selectedTeams, setSelectedTeams] = useState(initialTeams);
   const [campaign, setCampaign] = useState("");
   const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null); // {type, sheets:[{name,headers,row_count}]}
+  const [previewing, setPreviewing] = useState(false);
+  const [sheetAssignments, setSheetAssignments] = useState({}); // {sheetName: [teams]}
+  const [fieldMap, setFieldMap] = useState({}); // {headerName: targetField}
   const [uploading, setUploading] = useState(false);
+  const [reextracting, setReextracting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const isLoaded = !!brief;
+  const isXlsx = preview?.type === "excel";
+  const detectedHeaders = useMemo(() => {
+    if (!preview?.sheets?.length) return [];
+    const seen = new Set();
+    const out = [];
+    preview.sheets.forEach((s) =>
+      (s.headers || []).forEach((h) => {
+        if (h && !seen.has(h)) {
+          seen.add(h);
+          out.push(h);
+        }
+      })
+    );
+    return out;
+  }, [preview]);
 
   useEffect(() => {
     if (!briefId) return;
@@ -69,6 +102,90 @@ export default function Workspace() {
     );
   };
 
+  // Auto-preview when a file is selected
+  useEffect(() => {
+    if (!file) {
+      setPreview(null);
+      setSheetAssignments({});
+      setFieldMap({});
+      return;
+    }
+    let cancelled = false;
+    const fd = new FormData();
+    fd.append("file", file);
+    setPreviewing(true);
+    api
+      .post("/briefs/preview", fd, { headers: { "Content-Type": "multipart/form-data" } })
+      .then((r) => {
+        if (cancelled) return;
+        setPreview(r.data);
+        // Initialize sheet assignments: default every sheet to all currently-selected teams
+        if (r.data.type === "excel") {
+          const init = {};
+          (r.data.sheets || []).forEach((s) => {
+            init[s.name] = [...selectedTeams];
+          });
+          setSheetAssignments(init);
+        } else {
+          setSheetAssignments({});
+        }
+        setFieldMap({});
+      })
+      .catch(() => {
+        if (!cancelled) setPreview(null);
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file]);
+
+  // When user changes team selection after preview, keep sheet assignments in sync
+  // (remove unchecked teams from every sheet)
+  useEffect(() => {
+    if (!preview || preview.type !== "excel") return;
+    setSheetAssignments((prev) => {
+      const next = {};
+      Object.entries(prev).forEach(([sheet, teams]) => {
+        next[sheet] = teams.filter((t) => selectedTeams.includes(t));
+      });
+      return next;
+    });
+  }, [selectedTeams, preview]);
+
+  const toggleSheetTeam = (sheetName, teamValue) => {
+    setSheetAssignments((prev) => {
+      const cur = prev[sheetName] || [];
+      return {
+        ...prev,
+        [sheetName]: cur.includes(teamValue)
+          ? cur.filter((t) => t !== teamValue)
+          : [...cur, teamValue],
+      };
+    });
+  };
+
+  // Build { team: [sheetNames] } from sheetAssignments
+  const buildSheetSelection = useCallback(() => {
+    if (!isXlsx) return null;
+    const sel = {};
+    selectedTeams.forEach((t) => {
+      sel[t] = Object.entries(sheetAssignments)
+        .filter(([, teams]) => teams.includes(t))
+        .map(([sheet]) => sheet);
+      if (sel[t].length === 0) delete sel[t];
+    });
+    return Object.keys(sel).length ? sel : null;
+  }, [isXlsx, selectedTeams, sheetAssignments]);
+
+  const buildFieldMapping = useCallback(() => {
+    const entries = Object.entries(fieldMap).filter(([, v]) => v && v !== "none");
+    return entries.length ? Object.fromEntries(entries) : null;
+  }, [fieldMap]);
+
   const handleUpload = useCallback(async () => {
     if (!file) {
       toast.error("Select a file first");
@@ -82,12 +199,15 @@ export default function Workspace() {
     fd.append("file", file);
     fd.append("teams", selectedTeams.join(","));
     fd.append("campaign", campaign);
+    const sel = buildSheetSelection();
+    if (sel) fd.append("sheet_selection", JSON.stringify(sel));
+    const fm = buildFieldMapping();
+    if (fm) fd.append("field_mapping", JSON.stringify(fm));
     setUploading(true);
     try {
       const { data } = await api.post("/briefs/upload", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      // Multi-team response: { bundle_id, briefs: [...] }
       if (data.bundle_id && Array.isArray(data.briefs)) {
         const first = data.briefs[0];
         navigate(`/workspace/${first.id}`, { replace: true });
@@ -106,7 +226,21 @@ export default function Workspace() {
     } finally {
       setUploading(false);
     }
-  }, [file, selectedTeams, campaign, navigate]);
+  }, [file, selectedTeams, campaign, navigate, buildSheetSelection, buildFieldMapping]);
+
+  const handleReExtract = async () => {
+    if (!brief?.id) return;
+    setReextracting(true);
+    try {
+      const { data } = await api.post(`/briefs/${brief.id}/reextract`, {});
+      setBrief((b) => ({ ...b, ...data }));
+      toast.success(`Re-extracted ${data.line_items?.length || 0} line items`);
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "Re-extraction failed");
+    } finally {
+      setReextracting(false);
+    }
+  };
 
   const patchBrief = async (partial, silent = false) => {
     if (!brief) return;
@@ -312,6 +446,97 @@ export default function Workspace() {
               One file → spec sheets for every selected team, in parallel.
             </div>
           </div>
+
+          {/* Sheet → team routing (Excel only, multi-sheet) */}
+          {isXlsx && preview.sheets.length > 1 && (
+            <div
+              className="border border-slate-200 rounded-sm p-3 bg-white"
+              data-testid="sheet-mapper"
+            >
+              <div className="overline text-[10px] mb-2">Route sheets to teams</div>
+              <div className="space-y-2">
+                {preview.sheets.map((s) => {
+                  const assigned = sheetAssignments[s.name] || [];
+                  return (
+                    <div key={s.name} className="border border-slate-100 rounded-sm p-2">
+                      <div className="flex items-center justify-between">
+                        <div className="font-mono text-xs text-slate-800 truncate">{s.name}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">
+                          {s.row_count} rows
+                        </div>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {selectedTeams.map((tv) => {
+                          const on = assigned.includes(tv);
+                          const label =
+                            teamOptions.find((t) => t.value === tv)?.label.split(" ")[0] || tv;
+                          return (
+                            <button
+                              key={tv}
+                              type="button"
+                              data-testid={`sheet-${s.name}-team-${tv}`}
+                              onClick={() => toggleSheetTeam(s.name, tv)}
+                              className={`text-[11px] px-2 py-0.5 border transition-colors ${
+                                on
+                                  ? "bg-slate-900 text-white border-slate-900"
+                                  : "bg-white text-slate-600 border-slate-300 hover:border-slate-500"
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-2 text-[11px] text-slate-500">
+                Each sheet feeds only the teams you tick.
+              </div>
+            </div>
+          )}
+
+          {/* Field mapping (Excel with detected headers) */}
+          {isXlsx && detectedHeaders.length > 0 && (
+            <div
+              className="border border-slate-200 rounded-sm p-3 bg-white"
+              data-testid="field-mapper"
+            >
+              <div className="overline text-[10px] mb-2">Field mapping (optional)</div>
+              <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                {detectedHeaders.slice(0, 20).map((h) => (
+                  <div key={h} className="flex items-center gap-2">
+                    <div
+                      className="font-mono text-[11px] text-slate-700 flex-1 truncate"
+                      title={h}
+                    >
+                      {h}
+                    </div>
+                    <select
+                      data-testid={`mapping-${h}`}
+                      value={fieldMap[h] || "none"}
+                      onChange={(e) =>
+                        setFieldMap((m) => ({ ...m, [h]: e.target.value }))
+                      }
+                      className="text-[11px] font-mono bg-white border border-slate-300 px-1.5 py-0.5 rounded-sm focus:outline focus:outline-1 focus:outline-blue-600"
+                    >
+                      <option value="none">— auto —</option>
+                      {MAPPING_TARGETS.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-2 text-[11px] text-slate-500">
+                Hints help the LLM pick the right column when names are ambiguous.
+              </div>
+            </div>
+          )}
+
           <div>
             <Label className="overline text-[10px]">Campaign name (optional)</Label>
             <Input
@@ -385,6 +610,22 @@ export default function Workspace() {
             )}
             {isLoaded && (
               <>
+                <Button
+                  onClick={handleReExtract}
+                  variant="outline"
+                  size="sm"
+                  data-testid="reextract-button"
+                  disabled={reextracting}
+                  className="h-8 rounded-sm"
+                  title="Re-run LLM extraction on the original source file"
+                >
+                  {reextracting ? (
+                    <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-3.5 h-3.5 mr-1" />
+                  )}
+                  Re-extract
+                </Button>
                 <Button
                   onClick={addLine}
                   variant="outline"
@@ -530,6 +771,29 @@ export default function Workspace() {
           </Button>
         )}
 
+        {isLoaded && brief.is_owner !== false && (
+          <Button
+            onClick={() => setShareOpen(true)}
+            variant="outline"
+            data-testid="share-button"
+            className="w-full h-10 rounded-sm border-slate-300"
+          >
+            <Share2 className="w-4 h-4 mr-2" />
+            Share brief
+            {brief.shared_with?.length > 0 && (
+              <span className="ml-2 text-[10px] font-mono bg-slate-900 text-white px-1.5 py-0.5 rounded-sm">
+                {brief.shared_with.length}
+              </span>
+            )}
+          </Button>
+        )}
+
+        {isLoaded && brief.is_owner === false && (
+          <div className="text-[11px] text-slate-500 text-center py-2 border border-slate-200 rounded-sm bg-slate-50">
+            Shared with you by the owner
+          </div>
+        )}
+
         {/* Validation errors */}
         {isLoaded && (
           <div>
@@ -564,6 +828,14 @@ export default function Workspace() {
         )}
       </section>
       </div>
+      {isLoaded && (
+        <ShareDialog
+          brief={brief}
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          onUpdated={(sw) => setBrief((b) => ({ ...b, shared_with: sw }))}
+        />
+      )}
     </div>
   );
 }

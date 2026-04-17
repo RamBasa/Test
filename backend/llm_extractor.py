@@ -3,7 +3,7 @@ import json
 import os
 import re
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
@@ -28,10 +28,14 @@ TEAM_SCHEMAS = {
 }
 
 
-def build_system_prompt(team: str) -> str:
-    fields = TEAM_SCHEMAS.get(team, TEAM_SCHEMAS["digital"])
+def build_system_prompt(
+    team: str,
+    field_mapping: Optional[Dict[str, str]] = None,
+    schema_override: Optional[List[str]] = None,
+) -> str:
+    fields = schema_override or TEAM_SCHEMAS.get(team, TEAM_SCHEMAS["digital"])
     field_list = ", ".join(fields)
-    return (
+    prompt = (
         "You are an expert media production assistant. You extract structured spec-sheet line items "
         "from messy media plan documents (Excel/DOCX/PDF/PPTX text). "
         f"Target team: {team.upper()}. "
@@ -46,6 +50,14 @@ def build_system_prompt(team: str) -> str:
         "- Infer platform from context (YouTube, Meta, TikTok, Spotify, Reddit, Print publication, etc).\n"
         "- Be concise; no explanations."
     )
+    if field_mapping:
+        pairs = [f"'{src}' -> {tgt}" for src, tgt in field_mapping.items() if tgt and tgt != "none"]
+        if pairs:
+            prompt += (
+                "\n\nField mapping hints (source column -> target field). "
+                "Prefer these mappings when present: " + "; ".join(pairs) + "."
+            )
+    return prompt
 
 
 def _parse_json(raw: str) -> Dict[str, Any]:
@@ -64,12 +76,16 @@ async def extract_spec_sheet(
     corpus: str,
     session_id: str,
     model: str = "gpt-5.2",
+    field_mapping: Optional[Dict[str, str]] = None,
+    schema_override: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Call the LLM and return normalized dict with line_items and validation_errors."""
     chat = LlmChat(
         api_key=EMERGENT_LLM_KEY,
         session_id=session_id,
-        system_message=build_system_prompt(team),
+        system_message=build_system_prompt(
+            team, field_mapping=field_mapping, schema_override=schema_override
+        ),
     ).with_model("openai", model)
 
     msg = UserMessage(
@@ -84,7 +100,7 @@ async def extract_spec_sheet(
 
     # Normalize line items
     items: List[Dict[str, Any]] = data.get("line_items", []) or []
-    fields = TEAM_SCHEMAS.get(team, TEAM_SCHEMAS["digital"])
+    fields = schema_override or TEAM_SCHEMAS.get(team, TEAM_SCHEMAS["digital"])
     normalized: List[Dict[str, Any]] = []
     for idx, it in enumerate(items, start=1):
         row: Dict[str, Any] = {"id": str(uuid.uuid4())}

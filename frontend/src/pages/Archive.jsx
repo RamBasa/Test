@@ -74,7 +74,16 @@ export default function Archive() {
                   className="border-t border-slate-100 hover:bg-slate-50 cursor-pointer"
                   data-testid={`archive-row-${b.id}`}
                 >
-                  <td className="px-4 py-3 font-medium">{b.campaign}</td>
+                  <td className="px-4 py-3 font-medium">
+                    <div className="flex items-center gap-2">
+                      {b.campaign}
+                      {b.is_owner === false && (
+                        <span className="text-[9px] font-mono uppercase tracking-wider bg-blue-100 text-blue-800 px-1.5 py-0.5">
+                          Shared
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   <td className="px-4 py-3 uppercase text-xs tracking-wider">{b.team}</td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{b.source_filename}</td>
                   <td className="px-4 py-3 font-mono">{b.line_items?.length || 0}</td>
@@ -82,13 +91,15 @@ export default function Archive() {
                     {new Date(b.created_at).toLocaleString()}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <button
-                      onClick={(e) => remove(b.id, e)}
-                      data-testid={`delete-brief-${b.id}`}
-                      className="text-slate-400 hover:text-red-600"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {b.is_owner !== false && (
+                      <button
+                        onClick={(e) => remove(b.id, e)}
+                        data-testid={`delete-brief-${b.id}`}
+                        className="text-slate-400 hover:text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

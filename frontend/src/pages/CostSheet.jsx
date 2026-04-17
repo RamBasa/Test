@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
 import api from "../lib/api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -14,6 +14,8 @@ export default function CostSheet() {
   const [rate, setRate] = useState(1.08);
   const [items, setItems] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [fetchingRate, setFetchingRate] = useState(false);
+  const [fxMeta, setFxMeta] = useState(null);
 
   useEffect(() => {
     api.get(`/briefs/${briefId}`).then((r) => {
@@ -96,7 +98,35 @@ export default function CostSheet() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <div className="border border-slate-200 p-5 rounded-sm bg-white">
-          <div className="overline text-[10px]">Exchange rate (EUR → USD)</div>
+          <div className="flex items-center justify-between">
+            <div className="overline text-[10px]">Exchange rate (EUR → USD)</div>
+            <button
+              type="button"
+              data-testid="fetch-live-fx"
+              disabled={fetchingRate}
+              onClick={async () => {
+                setFetchingRate(true);
+                try {
+                  const { data } = await api.get("/fx/eur-usd");
+                  setRate(data.rate.toFixed(4));
+                  setFxMeta(data);
+                  toast.success(`Live rate: 1 EUR = $${data.rate.toFixed(4)}`);
+                } catch {
+                  toast.error("Could not fetch live rate");
+                } finally {
+                  setFetchingRate(false);
+                }
+              }}
+              className="flex items-center gap-1 text-[11px] text-blue-600 hover:underline disabled:opacity-50"
+            >
+              {fetchingRate ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3 h-3" />
+              )}
+              Fetch live
+            </button>
+          </div>
           <Input
             type="number"
             step="0.0001"
@@ -105,6 +135,11 @@ export default function CostSheet() {
             onChange={(e) => setRate(e.target.value)}
             className="mt-2 h-11 rounded-sm border-slate-300 font-mono text-lg"
           />
+          {fxMeta && (
+            <div className="mt-1 text-[10px] font-mono text-slate-400 truncate">
+              {fxMeta.source} · {new Date(fxMeta.fetched_at).toLocaleString()}
+            </div>
+          )}
         </div>
         <div className="border border-slate-200 p-5 rounded-sm bg-white">
           <div className="overline text-[10px]">Total (EUR)</div>

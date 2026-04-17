@@ -1,6 +1,6 @@
 """File parsers: extract raw structured text from Excel / DOCX / PDF / PPTX."""
 import io
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import openpyxl
 from docx import Document
@@ -8,11 +8,16 @@ from pypdf import PdfReader
 from pptx import Presentation
 
 
-def parse_excel(content: bytes) -> Dict[str, Any]:
-    """Return {sheets: [{name, rows: [[cell, ...], ...]}]}"""
+def parse_excel(content: bytes, sheet_filter: Optional[List[str]] = None) -> Dict[str, Any]:
+    """Return {sheets: [{name, rows: [[cell, ...], ...]}]}.
+
+    If sheet_filter is provided, only sheets with a matching name are included.
+    """
     wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True)
     sheets: List[Dict[str, Any]] = []
     for name in wb.sheetnames:
+        if sheet_filter is not None and name not in sheet_filter:
+            continue
         ws = wb[name]
         rows: List[List[Any]] = []
         for row in ws.iter_rows(values_only=True):
@@ -21,6 +26,29 @@ def parse_excel(content: bytes) -> Dict[str, Any]:
                 continue
             rows.append([("" if c is None else c) for c in row])
         sheets.append({"name": name, "rows": rows})
+    return {"type": "excel", "sheets": sheets}
+
+
+def excel_preview(content: bytes) -> Dict[str, Any]:
+    """Return lightweight preview for an Excel workbook: sheet names, headers, row counts."""
+    wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True, read_only=True)
+    sheets = []
+    for name in wb.sheetnames:
+        ws = wb[name]
+        rows_iter = ws.iter_rows(values_only=True)
+        headers: List[str] = []
+        count = 0
+        for i, row in enumerate(rows_iter):
+            non_empty = [c for c in row if c not in (None, "")]
+            if not headers and non_empty:
+                headers = [str(c) if c is not None else "" for c in row]
+            if non_empty:
+                count += 1
+        sheets.append({
+            "name": name,
+            "headers": headers,
+            "row_count": max(count - (1 if headers else 0), 0),
+        })
     return {"type": "excel", "sheets": sheets}
 
 
@@ -68,10 +96,10 @@ def parse_pptx(content: bytes) -> Dict[str, Any]:
     return {"type": "pptx", "slides": slides}
 
 
-def parse_file(filename: str, content: bytes) -> Dict[str, Any]:
+def parse_file(filename: str, content: bytes, sheet_filter: Optional[List[str]] = None) -> Dict[str, Any]:
     lower = filename.lower()
     if lower.endswith(".xlsx") or lower.endswith(".xlsm") or lower.endswith(".xls"):
-        return parse_excel(content)
+        return parse_excel(content, sheet_filter=sheet_filter)
     if lower.endswith(".docx"):
         return parse_docx(content)
     if lower.endswith(".pdf"):
