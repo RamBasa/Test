@@ -12,6 +12,7 @@ MongoDB is used to log conversion jobs for a "Recent Conversions" feed.
 from __future__ import annotations
 
 import io
+import json
 import logging
 import os
 import uuid
@@ -28,7 +29,10 @@ from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 
 from converter.image_to_html import convert_image_to_html
-from converter.image_to_emailer import convert_image_to_emailer
+from converter.image_to_emailer import (
+    analyze_image_for_emailer,
+    convert_image_to_emailer,
+)
 from converter.pdf_to_image import convert_pdf_to_images
 from converter.eml_to_image import convert_eml_to_image
 
@@ -106,13 +110,35 @@ class ExportZipRequest(BaseModel):
 class ImageToEmailerResponse(BaseModel):
     id: str
     html: str
+    mjml: str
+    output_format: str
+    preset: str
     blocks_count: int
     slots_count: int
+    slots: List[dict]
     assigned_images: List[str]
     dominant_colors: List[str]
     components: List[str]
     preview_b64: str
     container_width: int
+
+
+class EmailerSlot(BaseModel):
+    id: str
+    x_pct: float
+    y_pct: float
+    w_pct: float
+    h_pct: float
+    bg_color: str
+
+
+class EmailerAnalyzeResponse(BaseModel):
+    slots: List[EmailerSlot]
+    blocks_count: int
+    dominant_colors: List[str]
+    preview_b64: str
+    image_width: int
+    image_height: int
 
 
 # ----- Helpers -----
@@ -175,10 +201,35 @@ async def image_to_html(
     )
 
 
+@api_router.post("/convert/emailer/analyze", response_model=EmailerAnalyzeResponse)
+async def emailer_analyze(file: UploadFile = File(...)):
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "Empty file")
+    if len(data) > 12 * 1024 * 1024:
+        raise HTTPException(413, "Image too large (max 12MB)")
+    try:
+        res = analyze_image_for_emailer(data)
+    except Exception as e:
+        logger.exception("emailer_analyze failed")
+        raise HTTPException(500, f"Analysis failed: {e}") from e
+    return EmailerAnalyzeResponse(
+        slots=[EmailerSlot(**s.__dict__) for s in res.slots],
+        blocks_count=res.blocks_count,
+        dominant_colors=res.dominant_colors,
+        preview_b64=res.preview_b64,
+        image_width=res.image_width,
+        image_height=res.image_height,
+    )
+
+
 @api_router.post("/convert/image-to-emailer", response_model=ImageToEmailerResponse)
 async def image_to_emailer(
     file: UploadFile = File(...),
     container_width: int = Form(600),
+    preset: str = Form("universal"),
+    output_format: str = Form("html"),
+    slot_assignments: str = Form("{}"),
     images: List[UploadFile] = File(default_factory=list),
 ):
     data = await file.read()
@@ -186,6 +237,14 @@ async def image_to_emailer(
         raise HTTPException(400, "Empty file")
     if len(data) > 12 * 1024 * 1024:
         raise HTTPException(413, "Main image too large (max 12MB)")
+
+    # Parse slot_assignments JSON
+    try:
+        assignments = json.loads(slot_assignments) if slot_assignments else {}
+        if not isinstance(assignments, dict):
+            assignments = {}
+    except json.JSONDecodeError:
+        assignments = {}
 
     # Collect only the filenames of dependent images (bytes stay on the client
     # which bundles them into the ZIP). We accept them here for validation
@@ -200,11 +259,15 @@ async def image_to_emailer(
         name = (up.filename or "image.png").split("/")[-1].split("\\")[-1]
         image_names.append(name)
 
+    cw = max(320, min(container_width, 900))
     try:
         result = convert_image_to_emailer(
             data,
             dependent_image_names=image_names,
-            container_width=max(320, min(container_width, 900)),
+            container_width=cw,
+            slot_assignments=assignments,
+            preset=preset,
+            output_format=output_format,
         )
     except Exception as e:
         logger.exception("image_to_emailer failed")
@@ -217,19 +280,25 @@ async def image_to_emailer(
             "blocks": result.blocks_count,
             "slots": result.slots_count,
             "assigned_images": result.assigned_images,
+            "preset": result.preset,
+            "output_format": result.output_format,
         },
     )
     await _log_job(record)
     return ImageToEmailerResponse(
         id=record.id,
         html=result.html,
+        mjml=result.mjml,
+        output_format=result.output_format,
+        preset=result.preset,
         blocks_count=result.blocks_count,
         slots_count=result.slots_count,
+        slots=[s.__dict__ for s in result.slots],
         assigned_images=result.assigned_images,
         dominant_colors=result.dominant_colors,
         components=result.components,
         preview_b64=result.preview_b64,
-        container_width=max(320, min(container_width, 900)),
+        container_width=cw,
     )
 
 

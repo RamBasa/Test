@@ -1,0 +1,87 @@
+{
+  "summary": "Comprehensive testing of Image→Emailer extended features completed. All 23 backend API tests passed. All frontend flows verified: slot detection, preset toggles, format toggles, drag-and-drop chips, generation, preview/code view, MJML output, and back-to-mapping navigation.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_emailer_features.py",
+    "/app/test_reports/pytest/pytest_results_iter3.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [
+    "/app/backend/tests/test_emailer_features.py"
+  ],
+  "success_rate": {
+    "backend": "100% (23/23 tests passed)",
+    "frontend": "100% (all new features working correctly)"
+  },
+  "test_credentials": "No auth required - public app",
+  "seed_data_creation": "Used pre-existing test assets at /tmp/design.png (with 2 detectable slots), /tmp/logo.png, /tmp/hero.png, /tmp/sample.pdf, /tmp/sample.eml",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Image→Emailer extended features fully functional. New endpoints: POST /api/convert/emailer/analyze returns slots with IDs slot-1, slot-2 etc. POST /api/convert/image-to-emailer now accepts preset (universal|outlook|gmail|yahoo), output_format (html|mjml), slot_assignments (JSON string). Presets modify HTML: outlook adds MSO conditionals + mso-line-height-rule, gmail strips <style>, yahoo uses border-collapse:separate. MJML output contains <mjml>, <mj-body>, <mj-section>, <mj-column>, <mj-text>, <mj-image> tags.",
+  "tests_executed": {
+    "backend_api_tests": [
+      "POST /api/convert/emailer/analyze - returns slots structure ✓",
+      "POST /api/convert/emailer/analyze - slot IDs format slot-1, slot-2 in Y-order ✓",
+      "POST /api/convert/emailer/analyze - detects at least 1 slot in design.png ✓",
+      "POST /api/convert/emailer/analyze - empty file returns 400 ✓",
+      "POST /api/convert/image-to-emailer - response includes mjml, output_format, preset, slots fields ✓",
+      "preset=universal - HTML has <style> and border-collapse:collapse ✓",
+      "preset=outlook - HTML has MSO conditionals and mso-line-height-rule (when text blocks exist) ✓",
+      "preset=gmail - HTML strips <style> block ✓",
+      "preset=yahoo - HTML has border-collapse:separate ✓",
+      "Invalid preset defaults to universal ✓",
+      "output_format=mjml - returns MJML with <mjml>, <mj-body>, <mj-section>, <mj-column> tags ✓",
+      "MJML contains <mj-text> and <mj-image> tags ✓",
+      "MJML <mj-image src> references uploaded filenames ✓",
+      "slot_assignments overrides Y-order assignment ✓",
+      "Invalid slot_assignments JSON handled gracefully ✓",
+      "Non-dict slot_assignments handled gracefully ✓",
+      "Regression: GET /api/health ✓",
+      "Regression: GET /api/ ✓",
+      "Regression: POST /api/convert/image-to-html ✓",
+      "Regression: POST /api/convert/pdf-to-image ✓",
+      "Regression: POST /api/convert/eml-to-image ✓",
+      "Regression: POST /api/convert/export-zip ✓",
+      "Regression: GET /api/jobs/recent ✓"
+    ],
+    "frontend_ui_tests": [
+      "Emailer page loads with data-testid=image-emailer-page ✓",
+      "Preset group (data-testid=preset-group) with 4 buttons (preset-universal, preset-outlook, preset-gmail, preset-yahoo) ✓",
+      "Format group (data-testid=format-group) with format-html and format-mjml buttons ✓",
+      "Generate button label changes: GENERATE HTML vs GENERATE MJML ✓",
+      "Main design dropzone (emailer-dropzone) present ✓",
+      "Dependent images dropzone (dep-images-dropzone) present ✓",
+      "Container width slider (container-width-slider) present ✓",
+      "Analyzing progress bar (analyzing-progress) appears during analysis ✓",
+      "Slot canvas (slot-canvas) appears after analysis ✓",
+      "Slot targets (slot-target-slot-1, slot-target-slot-2) with DROP IMAGE labels ✓",
+      "Dependent image chips (dep-image-chip-0, dep-image-chip-1) are draggable ✓",
+      "Generation completes and shows preview/code toggle ✓",
+      "Code pane (emailer-code-pane) shows HTML with <table> structure ✓",
+      "MJML output shows correct MJML tags ✓",
+      "back-to-mapping-btn returns to slot canvas ✓",
+      "Existing tabs (Image→HTML, PDF→Image, EML→Image) still work ✓"
+    ]
+  },
+  "key_assertions_verified": {
+    "analyze_returns_slots_with_ids": true,
+    "slots_in_top_to_bottom_order": true,
+    "preset_universal_has_style_and_collapse": true,
+    "preset_outlook_has_mso_conditionals": true,
+    "preset_gmail_strips_style": true,
+    "preset_yahoo_has_separate": true,
+    "mjml_has_required_tags": true,
+    "slot_assignments_override_order": true,
+    "invalid_json_graceful_fallback": true,
+    "all_regression_endpoints_working": true
+  }
+}

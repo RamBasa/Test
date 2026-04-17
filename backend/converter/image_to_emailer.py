@@ -33,6 +33,7 @@ from .image_to_html import (
 
 @dataclass
 class ImageSlot:
+    id: str
     x: int
     y: int
     w: int
@@ -42,10 +43,35 @@ class ImageSlot:
 
 
 @dataclass
+class SlotSummary:
+    """Slot metadata for the frontend overlay (coords normalized as percentages)."""
+    id: str
+    x_pct: float
+    y_pct: float
+    w_pct: float
+    h_pct: float
+    bg_color: str
+
+
+@dataclass
+class AnalyzeResult:
+    slots: List[SlotSummary]
+    blocks_count: int
+    dominant_colors: List[str]
+    preview_b64: str
+    image_width: int
+    image_height: int
+
+
+@dataclass
 class EmailResult:
     html: str
+    mjml: str
+    output_format: str           # "html" or "mjml"
+    preset: str                  # "universal" | "outlook" | "gmail" | "yahoo"
     blocks_count: int
     slots_count: int
+    slots: List[SlotSummary]
     assigned_images: List[str]   # filenames actually placed in the HTML (includes unused ones appended)
     unused_images: List[str]     # uploaded but never assigned (shouldn't happen because we append)
     dominant_colors: List[str]
@@ -139,7 +165,7 @@ def _detect_blocks_and_slots(
         region = img_bgr[y : y + hh, x : x + ww]
         mean_bgr = region.reshape(-1, 3).mean(axis=0)
         bg = _rgb_to_hex((int(mean_bgr[2]), int(mean_bgr[1]), int(mean_bgr[0])))
-        slots.append(ImageSlot(x=x, y=y, w=ww, h=hh, bg_color=bg))
+        slots.append(ImageSlot(id="", x=x, y=y, w=ww, h=hh, bg_color=bg))
 
     # De-duplicate nested slots (keep outer ones)
     slots.sort(key=lambda s: -(s.w * s.h))
@@ -158,6 +184,9 @@ def _detect_blocks_and_slots(
         if not contained:
             kept.append(s)
     kept.sort(key=lambda s: s.y)
+    # Assign stable IDs in Y-order.
+    for i, s in enumerate(kept, start=1):
+        s.id = f"slot-{i}"
 
     return blocks, kept, (w, h)
 
@@ -290,11 +319,184 @@ def _assemble_html(
     return html
 
 
+def _slot_summary(slot: ImageSlot, img_w: int, img_h: int) -> SlotSummary:
+    return SlotSummary(
+        id=slot.id,
+        x_pct=round(slot.x / max(img_w, 1) * 100, 3),
+        y_pct=round(slot.y / max(img_h, 1) * 100, 3),
+        w_pct=round(slot.w / max(img_w, 1) * 100, 3),
+        h_pct=round(slot.h / max(img_h, 1) * 100, 3),
+        bg_color=slot.bg_color,
+    )
+
+
+def analyze_image_for_emailer(image_bytes: bytes) -> AnalyzeResult:
+    """Run OCR + slot detection only. Used by /api/convert/emailer/analyze to
+    power the frontend drag-and-drop overlay."""
+    pil = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    max_dim = 1600
+    if max(pil.size) > max_dim:
+        scale = max_dim / max(pil.size)
+        pil = pil.resize((int(pil.size[0] * scale), int(pil.size[1] * scale)))
+    arr = np.array(pil)
+    img_bgr = cv2.cvtColor(arr, cv2.COLOR_RGB2BGR)
+    blocks, slots, size = _detect_blocks_and_slots(img_bgr)
+    palette = _dominant_colors(img_bgr, k=5) if img_bgr.size > 0 else ["#FFFFFF"]
+    buf = io.BytesIO()
+    pil.save(buf, format="PNG")
+    preview_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return AnalyzeResult(
+        slots=[_slot_summary(s, size[0], size[1]) for s in slots],
+        blocks_count=len(blocks),
+        dominant_colors=palette,
+        preview_b64=preview_b64,
+        image_width=size[0],
+        image_height=size[1],
+    )
+
+
+def _mj_text_row(b: TextBlock) -> str:
+    tag = _role_to_tag(b.role)
+    if tag == "h1":
+        return (
+            f'      <mj-text font-size="32px" line-height="1.15" font-weight="800" '
+            f'color="{b.color}" padding="16px 24px 8px 24px">{_esc(b.text)}</mj-text>\n'
+        )
+    if tag == "h2":
+        return (
+            f'      <mj-text font-size="22px" line-height="1.2" font-weight="700" '
+            f'color="{b.color}" padding="12px 24px 6px 24px">{_esc(b.text)}</mj-text>\n'
+        )
+    if tag == "h3":
+        return (
+            f'      <mj-text font-size="18px" line-height="1.25" font-weight="700" '
+            f'color="{b.color}" padding="10px 24px 4px 24px">{_esc(b.text)}</mj-text>\n'
+        )
+    return (
+        f'      <mj-text font-size="15px" line-height="1.5" '
+        f'color="{b.color}" padding="8px 24px">{_esc(b.text)}</mj-text>\n'
+    )
+
+
+def _mj_image_row(s: ImageSlot, container_width: int, src_img_width: int) -> str:
+    scale = container_width / max(src_img_width, 1)
+    display_w = max(80, min(container_width, int(s.w * scale)))
+    if s.filename:
+        alt = s.filename.rsplit(".", 1)[0]
+        return (
+            f'      <mj-image src="{_esc(s.filename)}" alt="{_esc(alt)}" '
+            f'width="{display_w}px" padding="8px 0" />\n'
+        )
+    # Placeholder
+    return (
+        f'      <mj-text align="center" padding="24px 24px" color="#737373" '
+        f'background-color="{s.bg_color}" font-size="12px">[image placeholder]</mj-text>\n'
+    )
+
+
+def _build_mjml(
+    blocks: List[TextBlock],
+    slots: List[ImageSlot],
+    size: Tuple[int, int],
+    bg_color: str,
+    container_width: int = 600,
+    title: str = "Email",
+) -> str:
+    w, _h = size
+    items = [("text", b.y, b) for b in blocks] + [("slot", s.y, s) for s in slots]
+    items.sort(key=lambda x: x[1])
+    rows = []
+    for kind, _y, obj in items:
+        if kind == "text":
+            rows.append(_mj_text_row(obj))
+        else:
+            rows.append(_mj_image_row(obj, container_width, w))
+    return f"""<mjml>
+  <mj-head>
+    <mj-title>{_esc(title)}</mj-title>
+    <mj-attributes>
+      <mj-all font-family="Arial, Helvetica, sans-serif" />
+      <mj-text color="#0A0A0A" />
+    </mj-attributes>
+    <mj-style>
+      a {{ color:#002FA7; text-decoration:underline; }}
+    </mj-style>
+  </mj-head>
+  <mj-body background-color="{bg_color}" width="{container_width}px">
+    <mj-section padding="0" background-color="#FFFFFF" border="1px solid #E5E5E5">
+      <mj-column>
+{''.join(rows)}      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>
+"""
+
+
+def _apply_preset(html: str, preset: str) -> str:
+    """Post-process the assembled HTML to match a specific email client preset.
+
+    - universal: unchanged
+    - outlook: wrap container in MSO conditional + add mso-line-height-rule
+    - gmail:   strip the <style> block (inline styles remain primary)
+    - yahoo:   replace border-collapse:collapse with border-collapse:separate
+               to avoid Yahoo mis-rendering of 1px borders
+    """
+    if preset == "outlook":
+        mso_open = (
+            "<!--[if mso | IE]>\n"
+            "<table role=\"presentation\" align=\"center\" border=\"0\" cellpadding=\"0\" "
+            "cellspacing=\"0\" width=\"600\" style=\"width:600px;\"><tr><td>\n"
+            "<![endif]-->\n"
+        )
+        mso_close = "\n<!--[if mso | IE]>\n</td></tr></table>\n<![endif]-->\n"
+        html = html.replace(
+            '<table role="presentation" class="container"',
+            mso_open + '<table role="presentation" class="container"',
+            1,
+        )
+        # Close MSO block right before the outermost </body>
+        html = html.replace("</body>", mso_close + "</body>", 1)
+        # Add mso-line-height-rule to text TDs
+        html = html.replace(
+            "font-family:Arial,Helvetica,sans-serif;",
+            "mso-line-height-rule:exactly;font-family:Arial,Helvetica,sans-serif;",
+        )
+        return html
+    if preset == "gmail":
+        # Gmail-web preserves <style>, but Gmail-iOS/Android can strip it.
+        # Our inline styles already cover the critical rules, so remove <style>.
+        import re as _re
+        html = _re.sub(r"<style[\s\S]*?</style>", "", html, count=1)
+        return html
+    if preset == "yahoo":
+        html = html.replace(
+            "border-collapse:collapse;",
+            "border-collapse:separate;border-spacing:0;",
+        )
+        return html
+    return html  # universal
+
+
 def convert_image_to_emailer(
     image_bytes: bytes,
     dependent_image_names: List[str],
     container_width: int = 600,
+    slot_assignments: Optional[dict] = None,
+    preset: str = "universal",
+    output_format: str = "html",
 ) -> EmailResult:
+    """Generate an email-safe HTML (or MJML).
+
+    slot_assignments: {slot_id: filename}. When provided, overrides the default
+        Y-order assignment. Filenames not in dependent_image_names are ignored.
+    preset: universal|outlook|gmail|yahoo — client-specific post-processing.
+    output_format: 'html' (inline+style table) or 'mjml' (MJML markup).
+    """
+    if preset not in ("universal", "outlook", "gmail", "yahoo"):
+        preset = "universal"
+    if output_format not in ("html", "mjml"):
+        output_format = "html"
+
     pil = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     max_dim = 1600
     if max(pil.size) > max_dim:
@@ -307,21 +509,44 @@ def convert_image_to_emailer(
     palette = _dominant_colors(img_bgr, k=5) if img_bgr.size > 0 else ["#FFFFFF"]
     bg_color = palette[0] if palette else "#FFFFFF"
 
-    # Assign dependent images to slots in Y-order; append remaining as extra rows.
+    dep_set = set(dependent_image_names)
     assigned: List[str] = []
-    img_queue = list(dependent_image_names)
-    for s in slots:
-        if img_queue:
-            s.filename = img_queue.pop(0)
-            assigned.append(s.filename)
+    used: set = set()
+
+    if slot_assignments:
+        # Apply named assignments first.
+        for s in slots:
+            chosen = slot_assignments.get(s.id)
+            if chosen and chosen in dep_set and chosen not in used:
+                s.filename = chosen
+                assigned.append(chosen)
+                used.add(chosen)
+        # Auto-fill the remaining slots with unused images in Y-order.
+        leftover = [n for n in dependent_image_names if n not in used]
+        for s in slots:
+            if s.filename is None and leftover:
+                s.filename = leftover.pop(0)
+                assigned.append(s.filename)
+                used.add(s.filename)
+        trailing_names = leftover
+    else:
+        # Default: Y-order assignment.
+        queue = list(dependent_image_names)
+        for s in slots:
+            if queue:
+                s.filename = queue.pop(0)
+                assigned.append(s.filename)
+                used.add(s.filename)
+        trailing_names = queue
 
     # Any leftover images become extra slots at the bottom (full-width).
     trailing_slots: List[ImageSlot] = []
-    for fname in img_queue:
+    for idx, fname in enumerate(trailing_names, start=len(slots) + 1):
         trailing_slots.append(
             ImageSlot(
+                id=f"slot-{idx}",
                 x=0,
-                y=size[1] + len(trailing_slots),
+                y=size[1] + idx,
                 w=size[0],
                 h=int(size[0] * 0.4),
                 bg_color="#FFFFFF",
@@ -332,6 +557,8 @@ def convert_image_to_emailer(
     all_slots = slots + trailing_slots
 
     html = _assemble_html(blocks, all_slots, size, bg_color, container_width=container_width)
+    html = _apply_preset(html, preset)
+    mjml = _build_mjml(blocks, all_slots, size, bg_color, container_width=container_width)
 
     buf = io.BytesIO()
     pil.save(buf, format="PNG")
@@ -349,10 +576,16 @@ def convert_image_to_emailer(
     if not components:
         components.append("Minimal Layout")
 
+    slot_summaries = [_slot_summary(s, size[0], size[1]) for s in slots]
+
     return EmailResult(
         html=html,
+        mjml=mjml,
+        output_format=output_format,
+        preset=preset,
         blocks_count=len(blocks),
         slots_count=len(all_slots),
+        slots=slot_summaries,
         assigned_images=assigned,
         unused_images=[],
         dominant_colors=palette,
