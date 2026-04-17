@@ -1,0 +1,111 @@
+{
+  "project_name": "Briefing Architect",
+  "domain_context": "B2B SaaS / Media Production Workspace",
+  "theme": "Light",
+  "archetype": "Archetype 4 (Swiss & High-Contrast)",
+  "emotional_tone": "Objective, Precise, Authoritative, Functional",
+  "typography": {
+    "font_strategy": "The 'Swiss Brutalist' Tech Look",
+    "primary_font": "Cabinet Grotesk",
+    "primary_font_usage": "Headings, Large UI elements, Key numbers",
+    "secondary_font": "Satoshi",
+    "secondary_font_usage": "Body text, UI elements, Labels",
+    "mono_font": "IBM Plex Mono",
+    "mono_font_usage": "Code snippets, Line IDs, Exact pixel dimensions, Currency/Rates",
+    "hierarchy": {
+      "h1": "text-4xl font-bold tracking-tight text-slate-950",
+      "h2": "text-2xl font-semibold tracking-tight text-slate-900",
+      "h3": "text-lg font-medium text-slate-900",
+      "h4": "text-base font-medium text-slate-900",
+      "body": "text-sm text-slate-600 leading-relaxed",
+      "overline": "text-xs font-bold uppercase tracking-[0.2em] text-slate-500",
+      "tabular": "text-sm font-mono text-slate-800"
+    }
+  },
+  "colors": {
+    "background": {
+      "default": "#FFFFFF",
+      "sidebar": "#F8FAFC",
+      "surface": "#F1F5F9",
+      "table_header": "#F8FAFC"
+    },
+    "text": {
+      "primary": "#020617",
+      "secondary": "#475569",
+      "muted": "#94A3B8"
+    },
+    "border": {
+      "default": "#E2E8F0",
+      "focus": "#2563EB"
+    },
+    "accents": {
+      "primary": "#0F172A",
+      "primary_hover": "#334155",
+      "secondary": "#E2E8F0",
+      "interactive": "#2563EB",
+      "interactive_hover": "#1D4ED8",
+      "success": "#10B981",
+      "error": "#EF4444",
+      "warning": "#F59E0B"
+    }
+  },
+  "layout_grids": {
+    "app_shell": "grid-cols-[240px_1fr] h-screen overflow-hidden",
+    "workspace_mode": "Control Room Grid",
+    "workspace_grid": "grid-cols-1 lg:grid-cols-12 gap-6 h-full p-6",
+    "column_spans": {
+      "ingestion_and_mapping": "col-span-1 lg:col-span-3 h-full overflow-y-auto",
+      "parsed_data_table": "col-span-1 lg:col-span-6 h-full flex flex-col",
+      "generated_spec_validation": "col-span-1 lg:col-span-3 h-full overflow-y-auto"
+    },
+    "spacing_scale": "Dense and structured for data visibility: p-4 for cards, p-2 for table cells."
+  },
+  "surface_strategies": {
+    "panels": "Flat background, 1px solid border (#E2E8F0), NO soft drop shadows. Use crisp structural separation.",
+    "drag_drop_zone": "Dashed border (#94A3B8) with off-white background. Hover state uses solid border and primary tint.",
+    "data_table": "border-collapse layout. Header rows use #F8FAFC. Cells have border-b border-border/40. No rounded corners on internal table cells.",
+    "validation_errors": "High contrast minimal card. Left border accent in #EF4444. White background.",
+    "buttons": "Square or minimal radius (rounded-sm max 2px). Sharp edges."
+  },
+  "motion_and_interactions": {
+    "general": "Fast, precise, mechanical. 150ms-200ms ease transitions.",
+    "hover_states": "Buttons shift to darker/lighter tint immediately. Use border color shifts instead of shadow expansion.",
+    "file_upload": "Progressive skeleton loading state representing rows parsing.",
+    "validation_fixes": "Inline row highlighting with subtle 0.5s background fade on correction.",
+    "accessibility": "focus:ring-2 focus:ring-blue-600 focus:ring-offset-1 on all inputs/actions."
+  },
+  "components_override": {
+    "table": "Dense sizing. Use tabular-nums for metric columns. Sticky headers.",
+    "cards": "Remove default Shadcn drop shadow. Use border-slate-200.",
+    "dialogs": "Strictly no glassmorphism. Solid white background, hard border, solid backdrop (bg-slate-950/60).",
+    "tabs": "Underline style preferred over pill style to save vertical space. h-auto override to prevent cutoff.",
+    "inputs": "Flat style. bg-white border-slate-300 focus:border-blue-600 focus:ring-1 focus:ring-blue-600."
+  },
+  "icons_and_assets": {
+    "library": "Phosphor Icons (dense, precise, great for data tools) or lucide-react",
+    "icon_sizing": "w-4 h-4 for inline actions, w-5 h-5 for sidebar navigation",
+    "installation_command": "yarn add @phosphor-icons/react"
+  },
+  "media_urls": {
+    "user_avatar": {
+      "url": "https://images.unsplash.com/photo-1633625510483-c177f4308f33?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwyfHxwcm9mZXNzaW9uYWwlMjBhdmF0YXIlMjBoZWFkc2hvdHxlbnwwfHx8fDE3NzY0MzgyMDl8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Professional avatar for the currently logged-in user."
+    },
+    "empty_state_graphic": {
+      "url": "https://images.unsplash.com/photo-1717501217753-94b8e7cf7f2f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA3MDB8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBhYnN0cmFjdCUyMHRlY2glMjBjb21wYW55JTIwbG9nbyUyMG1pbmltYWx8ZW58MHx8fHwxNzc2NDM4MjA5fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Use as a minimal icon/graphic in the empty state of the parsing engine or initial ingestion zone."
+    }
+  },
+  "testing_attributes": {
+    "rules": "All interactive elements MUST include data-testid. Kebab-case, role-based.",
+    "examples": ["data-testid='upload-dropzone'", "data-testid='export-pdf-button'", "data-testid='validation-error-item'"]
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the 'Control Room Grid' spacing rule for the 3-column workspace UI.",
+    "Do not use glassmorphism or overly playful UI patterns. Maintain a technical B2B tool feel.",
+    "Use Phosphor or Lucide icons heavily for table actions (edit, map, link, check, cross).",
+    "Use Shadcn UI primarily for tables, tabs, selects, and dialogs. Strip out soft shadows and max rounded borders (override to max 2px or 4px radius).",
+    "Implement the left sidebar for navigation and the right 3-column workspace mapping the UI described in the problem statement.",
+    "Use the provided image URLs exactly as specified—no placeholder image services."
+  ]
+}
