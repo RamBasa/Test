@@ -194,9 +194,9 @@ export default function ImageToHtmlPage() {
             </div>
             {palette.length > 0 && (
               <div className="flex items-center gap-1">
-                {palette.map((hex) => (
+                {palette.map((hex, idx) => (
                   <div
-                    key={hex}
+                    key={`${hex}-${idx}`}
                     className="w-6 h-6 border border-[var(--text-primary)]"
                     style={{ background: hex }}
                     title={hex}
