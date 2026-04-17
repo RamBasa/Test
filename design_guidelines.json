@@ -1,0 +1,118 @@
+{
+  "theme": "dark",
+  "archetype": "Archetype 4 (Swiss & High-Contrast)",
+  "rationale": "The QC Validation tool requires a professional, data-dense, technical environment (similar to Chromatic, Linear, Vercel). Dark mode reduces eye strain for QA engineers analyzing visual assets. Archetype 4 prioritizes clarity, structural hierarchy, and functional density.",
+  "typography": {
+    "headings": {
+      "family": "IBM Plex Sans",
+      "css_class": "font-sans",
+      "weights": ["400", "500", "600"],
+      "tracking": "tracking-tight"
+    },
+    "body": {
+      "family": "Inter",
+      "css_class": "font-sans",
+      "weights": ["400", "500"],
+      "tracking": "tracking-normal"
+    },
+    "monospace": {
+      "family": "JetBrains Mono",
+      "css_class": "font-mono",
+      "weights": ["400", "600"],
+      "usage": "Technical data, file names, pixel dimensions, hex codes, DOM diffs"
+    },
+    "scale": {
+      "h1": "text-2xl sm:text-3xl font-semibold tracking-tight",
+      "h2": "text-xl sm:text-2xl font-medium tracking-tight",
+      "h3": "text-lg font-medium",
+      "body": "text-sm text-foreground",
+      "small_label": "text-xs tracking-wider uppercase text-muted-foreground",
+      "data_value": "text-sm font-mono text-foreground"
+    }
+  },
+  "colors": {
+    "background": "#0A0A0A",
+    "surface": "#141414",
+    "surface_hover": "#1F1F1F",
+    "border": "#262626",
+    "border_focus": "#3F3F46",
+    "primary": "#007AFF",
+    "primary_hover": "#0056B3",
+    "text_primary": "#FAFAFA",
+    "text_secondary": "#A1A1AA",
+    "diff": {
+      "highlight": "#FF00FF",
+      "removed_text": "#FF3B30",
+      "removed_bg": "rgba(255, 59, 48, 0.15)",
+      "added_text": "#34C759",
+      "added_bg": "rgba(52, 199, 89, 0.15)",
+      "warning": "#F5A623"
+    }
+  },
+  "layout": {
+    "strategy": "Control Room Grid",
+    "spacing_scale": "Dense. Use p-4 for internal card padding. gap-4 for grid items.",
+    "surfaces": "Technical Look. Container borders must be 1px solid (border-border). No soft box-shadows. Max border-radius is rounded-md (6px).",
+    "grid_structure": "grid-cols-1 md:grid-cols-12 with varied spans. e.g., Sidebar col-span-3, Main Diff Viewer col-span-9."
+  },
+  "components": {
+    "header": {
+      "style": "Sticky top, bg-[#0A0A0A]/80 backdrop-blur-xl border-b border-[#262626] h-14 flex items-center px-4"
+    },
+    "navigation": {
+      "style": "Vertical sidebar or dense horizontal tabs. Active state gets a 2px left/bottom border in Primary Blue."
+    },
+    "diff_viewer": {
+      "split_view": "Two adjacent panes (Reference vs Candidate) with synchronized scroll. 1px border separator.",
+      "unified_view": "Single pane with Candidate overlaid on Reference. mix-blend-mode: difference or opacity toggle slider.",
+      "highlight_overlay": "SVG/Canvas overlay using the #FF00FF magenta color for bounding boxes of changed pixels."
+    },
+    "cards": {
+      "style": "bg-[#141414] border border-[#262626] rounded-md overflow-hidden. No shadow."
+    },
+    "upload_zone": {
+      "style": "border-2 border-dashed border-[#262626] bg-[#0A0A0A] hover:border-[#007AFF] hover:bg-[#141414] transition-colors p-8 rounded-md text-center cursor-pointer"
+    },
+    "status_badges": {
+      "pass": "bg-green-500/10 text-green-500 border border-green-500/20 rounded-sm px-2 py-0.5 text-xs font-mono",
+      "fail": "bg-red-500/10 text-red-500 border border-red-500/20 rounded-sm px-2 py-0.5 text-xs font-mono"
+    }
+  },
+  "motion": {
+    "interactive": "Minimalist. Hover states should use fast color transitions (0.15s ease) without scaling transforms.",
+    "diff_slider": "Smooth horizontal dragging for the comparison swipe.",
+    "tabs": "Instant switch. No cross-fade animations for functional QA speed."
+  },
+  "icons": {
+    "library": "@phosphor-icons/react",
+    "installation": "yarn add @phosphor-icons/react",
+    "style": "Use Regular weight for default, Fill weight for active states. Size 16px to 20px."
+  },
+  "accessibility_and_testing": {
+    "data_testid": "MANDATORY. All buttons, links, inputs, diff toggles, and report exports must have role-based data-testid attributes (e.g., data-testid='upload-submit-button', data-testid='diff-view-toggle').",
+    "contrast": "Text contrast must meet APCA standards. Use Text Shadow on diff overlays if text is rendered on top."
+  },
+  "media": {
+    "image_urls": [
+      {
+        "url": "https://images.unsplash.com/photo-1759765299418-02dfc7a6ad75?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxNzV8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBtb2JpbGUlMjBhcHAlMjB1aSUyMGRlc2lnbnxlbnwwfHx8fDE3NzY0MzY1OTZ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Two smartphones displaying different app interfaces.",
+        "category": "sample_reference_mobile"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1763718528755-4bca23f82ac3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2ODh8MHwxfHNlYXJjaHwxfHxkYXNoYm9hcmQlMjB3ZWIlMjBhcHBsaWNhdGlvbiUyMHVpfGVufDB8fHx8MTc3NjQzNjU5Nnww&ixlib=rb-4.1.0&q=85",
+        "description": "Employer dashboard showing application trends and key metrics.",
+        "category": "sample_reference_desktop"
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Install and setup @phosphor-icons/react for all icons.",
+    "Implement the 'Control Room Grid' layout: use dense spacing, 1px solid borders, and avoid large rounded corners or soft drop shadows.",
+    "Set the Tailwind root variables in index.css to match the strict dark theme defined in the colors section.",
+    "Use JetBrains Mono (font-mono) for all technical data points, including pixel coordinates, color hexes, and pass/fail statuses.",
+    "Ensure the diff viewer component supports side-by-side mode and unified overlay mode.",
+    "Use Magenta (#FF00FF) as the primary highlight color for visual regressions.",
+    "Apply data-testid to every interactive component."
+  ]
+}
