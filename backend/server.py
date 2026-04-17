@@ -141,7 +141,13 @@ async def upload_brief(
         extracted = await extract_spec_sheet(team, corpus, session_id)
     except Exception as e:
         logging.exception("LLM extraction failed")
-        raise HTTPException(status_code=500, detail=f"LLM extraction failed: {e}")
+        msg = str(e)
+        if "Budget" in msg or "budget" in msg or "quota" in msg.lower():
+            raise HTTPException(
+                status_code=402,
+                detail="LLM budget exceeded. Please top up your Emergent Universal Key from Profile → Universal Key → Add Balance.",
+            )
+        raise HTTPException(status_code=500, detail=f"LLM extraction failed: {msg}")
 
     brief = {
         "id": str(uuid.uuid4()),
