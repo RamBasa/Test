@@ -1,0 +1,14 @@
+Content-Type: multipart/alternative;
+ boundary="===============2425227264988922793=="
+MIME-Version: 1.0
+Subject: Different Subject
+From: different@example.com
+To: recipient@example.com
+
+--===============2425227264988922793==
+Content-Type: text/html; charset="us-ascii"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+
+<html><body><h1>Different</h1></body></html>
+--===============2425227264988922793==--

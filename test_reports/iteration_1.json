@@ -1,0 +1,57 @@
+{
+  "summary": "Backend API testing completed for QC Validation Tool. All 23 tests passed covering health check, image/HTML/EML/GIF comparison, brand validation, responsive preview, reports CRUD, and export (JSON/PDF).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "/uploads/<filename>",
+        "issue": "Static file serving works internally (localhost:8001) but external URL returns HTML due to Kubernetes ingress routing /uploads/* to frontend instead of backend. This is an infrastructure configuration issue, not a code bug."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_qc_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "INFRASTRUCTURE: Configure Kubernetes ingress to route /uploads/* requests to backend (port 8001) instead of frontend. Currently static files are served correctly by FastAPI but ingress routes them to frontend."
+  ],
+  "critical_code_review_comments": [
+    "Code is well-structured with proper separation of concerns (qc_engine SDK, models, storage)",
+    "MongoDB _id is properly excluded in storage.py queries using {'_id': 0}",
+    "All endpoints use async/await correctly with Motor for MongoDB",
+    "Environment variables are used correctly for MONGO_URL and DB_NAME",
+    "CORS is properly configured"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_qc_api.py"
+  ],
+  "success_rate": {
+    "backend": "100% (23/23 tests passed)",
+    "frontend": "N/A - backend only testing requested"
+  },
+  "seed_data_creation": "Test fixtures generate images/HTML/EML/GIF on-the-fly using OpenCV, PIL, and Python email module",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "All backend APIs are working correctly. Test file at /app/backend/tests/test_qc_api.py covers all endpoints. The /uploads/ static mount works internally but has ingress routing issue for external access.",
+  "tested_features": [
+    "GET /api/qc/health - returns status ok with timestamp and vlm_enabled",
+    "POST /api/qc/image - returns QCReport with similarity_ssim, pixel_diff_ratio, phash_distance, diff_regions, heatmap_url, overlay_url",
+    "POST /api/qc/html (mode=html) - returns QCReport with text_similarity, added_lines, removed_lines, structural_diff",
+    "POST /api/qc/html (mode=eml) - returns QCReport with subject_match, from_match",
+    "POST /api/qc/gif - returns QCReport with frame_diffs, average_similarity, frame_count_match",
+    "POST /api/qc/brand - returns QCReport with palette, dominant_hex, approved_matches, unapproved_colors",
+    "POST /api/qc/responsive - returns viewports list",
+    "GET /api/qc/reports - lists reports (most recent first)",
+    "GET /api/qc/reports/{id} - returns single report",
+    "DELETE /api/qc/reports/{id} - removes report (subsequent GET returns 404)",
+    "GET /api/qc/reports/{id}/export.json - returns JSON with Content-Disposition header",
+    "GET /api/qc/reports/{id}/export.pdf - returns PDF bytes starting with %PDF",
+    "Verdict scoring - failing reports (low SSIM, text drift, unapproved colors) have passed=false and score<100"
+  ]
+}
