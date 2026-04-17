@@ -20,6 +20,7 @@ Build a web-based conversion tool for Image → HTML, PDF → Image, EML → Ima
 
 ## Status
 - 2026-02-10: MVP complete. All three converters working end-to-end. UI has three tabs with dropzone, preview, code, export buttons.
+- 2026-02-10: Added **Image → Emailer** (4th tab). Email-safe HTML output (`<table>` only, no `<div>`, `<style>` block + inline styles). Supports multi-file dependent images that get bundled with `index.html` into a ZIP in the same folder. Backend endpoint `/api/convert/image-to-emailer` with Y-ordered slot assignment. 24/24 backend tests pass.
 
 ## Backlog
 - P1: Recent-conversions drawer (endpoint already exists)
