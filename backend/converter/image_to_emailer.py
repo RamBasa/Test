@@ -29,6 +29,7 @@ from .image_to_html import (
     _esc,
     _rgb_to_hex,
 )
+from .mjml_compile import compile_mjml
 
 
 @dataclass
@@ -68,13 +69,15 @@ class EmailResult:
     html: str                    # styled per preset
     html_universal: str          # baseline (preset=universal) — used for live restyle
     mjml: str
+    mjml_compiled_html: str      # MJML -> production HTML (server-side compiled)
+    mjml_errors: List[str]
     output_format: str           # "html" or "mjml"
     preset: str                  # "universal" | "outlook" | "gmail" | "yahoo"
     blocks_count: int
     slots_count: int
     slots: List[SlotSummary]
-    assigned_images: List[str]   # filenames actually placed in the HTML (includes unused ones appended)
-    unused_images: List[str]     # uploaded but never assigned (shouldn't happen because we append)
+    assigned_images: List[str]
+    unused_images: List[str]
     dominant_colors: List[str]
     components: List[str]
     preview_b64: str
@@ -562,6 +565,10 @@ def convert_image_to_emailer(
     html = _apply_preset(html, preset)
     mjml = _build_mjml(blocks, all_slots, size, bg_color, container_width=container_width)
 
+    # Compile MJML on the server so the ZIP can ship ready-to-send HTML even
+    # when the user has no MJML build step.
+    mjml_compiled_html, mjml_errors = compile_mjml(mjml)
+
     buf = io.BytesIO()
     pil.save(buf, format="PNG")
     preview_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
@@ -584,6 +591,8 @@ def convert_image_to_emailer(
         html=html,
         html_universal=html_universal,
         mjml=mjml,
+        mjml_compiled_html=mjml_compiled_html,
+        mjml_errors=mjml_errors,
         output_format=output_format,
         preset=preset,
         blocks_count=len(blocks),

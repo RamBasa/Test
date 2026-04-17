@@ -15,6 +15,8 @@ import {
   Refresh,
   MagicWand,
   Accessibility,
+  Undo,
+  Redo,
 } from "iconoir-react";
 import Dropzone from "../components/Dropzone";
 import { highlightHtml } from "../lib/highlight";
@@ -110,24 +112,71 @@ export default function ImageToEmailerPage() {
 
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState(null);
-  const [assignments, setAssignments] = useState({}); // {slot_id: filename}
+  const [assignments, setAssignmentsRaw] = useState({}); // {slot_id: filename}
+  const [history, setHistory] = useState([{}]); // snapshots of assignments
+  const [historyIdx, setHistoryIdx] = useState(0);
+  const historyIdxRef = useRef(0);
 
   const [loading, setLoading] = useState(false);
   const [restyling, setRestyling] = useState(false);
   const [result, setResult] = useState(null);
   const [view, setView] = useState(MODES.PREVIEW);
   const [dragOverSlot, setDragOverSlot] = useState(null);
-
-  // Keyboard-accessible: armed filename is "picked up"; click slot to drop.
   const [armedFilename, setArmedFilename] = useState(null);
   const [srMessage, setSrMessage] = useState(""); // aria-live announcement
   const iframeRef = useRef(null);
+
+  // Keep ref in sync with state
+  useEffect(() => {
+    historyIdxRef.current = historyIdx;
+  }, [historyIdx]);
+
+  // Any write to assignments via this helper gets an undo/redo snapshot.
+  const setAssignments = useCallback(
+    (updater) => {
+      setAssignmentsRaw((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        if (JSON.stringify(prev) === JSON.stringify(next)) return prev;
+        const currentIdx = historyIdxRef.current;
+        setHistory((h) => {
+          const truncated = h.slice(0, currentIdx + 1);
+          truncated.push(next);
+          const start = Math.max(0, truncated.length - 50);
+          return truncated.slice(start);
+        });
+        setHistoryIdx(currentIdx + 1);
+        return next;
+      });
+    },
+    []
+  );
+
+  const canUndo = historyIdx > 0;
+  const canRedo = historyIdx < history.length - 1;
+
+  const undo = useCallback(() => {
+    if (!canUndo) return;
+    const nextIdx = historyIdx - 1;
+    setHistoryIdx(nextIdx);
+    setAssignmentsRaw(history[nextIdx] || {});
+    setSrMessage("Undo.");
+  }, [canUndo, historyIdx, history]);
+
+  const redo = useCallback(() => {
+    if (!canRedo) return;
+    const nextIdx = historyIdx + 1;
+    setHistoryIdx(nextIdx);
+    setAssignmentsRaw(history[nextIdx] || {});
+    setSrMessage("Redo.");
+  }, [canRedo, historyIdx, history]);
 
   /* -------- Re-analyze every time the main file changes -------- */
   useEffect(() => {
     if (!file) {
       setAnalysis(null);
-      setAssignments({});
+      setAssignmentsRaw({});
+      setHistory([{}]);
+      setHistoryIdx(0);
       setResult(null);
       setArmedFilename(null);
       return;
@@ -135,7 +184,9 @@ export default function ImageToEmailerPage() {
     (async () => {
       setAnalyzing(true);
       setAnalysis(null);
-      setAssignments({});
+      setAssignmentsRaw({});
+      setHistory([{}]);
+      setHistoryIdx(0);
       setResult(null);
       setArmedFilename(null);
       try {
@@ -220,9 +271,13 @@ export default function ImageToEmailerPage() {
     setSrMessage(`Assigned ${filename} to ${slotId}.`);
   }, []);
 
-  const handleSlotDrop = (slotId, filename) => {
-    if (!filename) return;
-    assignToSlot(slotId, filename);
+  const handleSlotDrop = (slotId, payload) => {
+    if (!payload) return;
+    if (payload.kind === "slot") {
+      swapSlots(payload.value, slotId);
+    } else if (payload.kind === "file") {
+      assignToSlot(slotId, payload.value);
+    }
     setDragOverSlot(null);
   };
 
@@ -261,17 +316,51 @@ export default function ImageToEmailerPage() {
     [armedFilename, assignToSlot]
   );
 
-  // Global Escape to disarm
+  // Global Escape to disarm + cmd/ctrl-Z undo, shift for redo
   useEffect(() => {
     const h = (e) => {
       if (e.key === "Escape" && armedFilename) {
         setArmedFilename(null);
         setSrMessage("Cancelled.");
+        return;
+      }
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+      if (key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (key === "y") {
+        e.preventDefault();
+        redo();
       }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [armedFilename]);
+  }, [armedFilename, undo, redo]);
+
+  // Slot-to-slot swap: move/swap the filename from srcSlot onto destSlot.
+  const swapSlots = useCallback(
+    (srcSlotId, destSlotId) => {
+      if (!srcSlotId || !destSlotId || srcSlotId === destSlotId) return;
+      setAssignments((prev) => {
+        const next = { ...prev };
+        const srcFile = next[srcSlotId];
+        if (!srcFile) return prev;
+        const destFile = next[destSlotId];
+        next[destSlotId] = srcFile;
+        if (destFile) {
+          next[srcSlotId] = destFile;
+        } else {
+          delete next[srcSlotId];
+        }
+        return next;
+      });
+      setSrMessage(`Moved ${srcSlotId} ↔ ${destSlotId}.`);
+    },
+    [setAssignments]
+  );
 
   /* -------- Generate -------- */
   async function handleGenerate() {
@@ -349,6 +438,11 @@ export default function ImageToEmailerPage() {
     const isMjml = format === "mjml";
     if (isMjml) {
       zip.file("template.mjml", result.mjml);
+      // Pre-compiled HTML from our local MJML Node runtime — ready to send.
+      if (result.mjml_compiled_html) {
+        zip.file("compiled.html", result.mjml_compiled_html);
+      }
+      // Keep our direct table-based HTML as a convenience fallback.
       zip.file("index.html", result.html);
     } else {
       zip.file("index.html", result.html);
@@ -360,9 +454,14 @@ export default function ImageToEmailerPage() {
         `Preset:  ${result.preset}\n` +
         `Format:  ${result.output_format.toUpperCase()}\n` +
         `Slots:   ${result.slots_count}\n\n` +
-        "Place this folder on your server. The HTML references the image files by filename in the same folder.\n" +
+        "Place this folder on your server. The HTML references image files by filename in the same folder.\n" +
         (isMjml
-          ? "Compile template.mjml with the MJML CLI/API to produce production HTML.\n"
+          ? "\nFiles:\n" +
+            "  template.mjml  — editable MJML source\n" +
+            (result.mjml_compiled_html
+              ? "  compiled.html  — production HTML compiled from MJML (ready to send)\n"
+              : "") +
+            "  index.html     — direct table-based fallback\n"
           : "")
     );
     const blob = await zip.generateAsync({ type: "blob" });
@@ -435,12 +534,36 @@ export default function ImageToEmailerPage() {
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="overline">Dependent Images</span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               {depImages.length > 0 && (
                 <span className="mono text-[11px] text-[var(--text-secondary)]">
                   {depImages.length} file(s)
                 </span>
               )}
+              <button
+                type="button"
+                onClick={undo}
+                disabled={!canUndo}
+                className="mono text-[10px] font-bold flex items-center gap-1 border border-[var(--text-primary)] px-2 py-1 hover:bg-[var(--text-primary)] hover:text-white disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--text-primary)] transition-colors"
+                data-testid="undo-btn"
+                title="Undo (Ctrl/Cmd+Z)"
+                aria-label="Undo last slot assignment change"
+              >
+                <Undo width={11} height={11} strokeWidth={1.8} />
+                UNDO
+              </button>
+              <button
+                type="button"
+                onClick={redo}
+                disabled={!canRedo}
+                className="mono text-[10px] font-bold flex items-center gap-1 border border-[var(--text-primary)] px-2 py-1 hover:bg-[var(--text-primary)] hover:text-white disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--text-primary)] transition-colors"
+                data-testid="redo-btn"
+                title="Redo (Ctrl/Cmd+Shift+Z)"
+                aria-label="Redo slot assignment change"
+              >
+                <Redo width={11} height={11} strokeWidth={1.8} />
+                REDO
+              </button>
               <button
                 type="button"
                 onClick={handleAutoLabel}
@@ -481,7 +604,7 @@ export default function ImageToEmailerPage() {
           {depImages.length > 0 && (
             <ul className="flex flex-col gap-1.5" data-testid="dep-image-list">
               {depImages.map((f, idx) => {
-                const assignedTo = Object.entries(assignments).find(
+                const assignedTo = Object.entries(assignments || {}).find(
                   ([, v]) => v === f.name
                 )?.[0];
                 const armed = armedFilename === f.name;
@@ -802,7 +925,8 @@ function SlotMappingCanvas({
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <span className="overline">Step 2 · Map Images to Slots</span>
         <span className="mono text-[11px] text-[var(--text-secondary)]">
-          Drag a chip onto a slot · or click a chip (Enter) to arm, then click a slot
+          Drag a chip onto a slot · drag slot-to-slot to swap · click chip (Enter) to arm, then
+          click a slot · Ctrl/Cmd-Z to undo
           {armedFilename ? ` · ${armedFilename} ARMED` : ""}
         </span>
       </div>
@@ -823,9 +947,10 @@ function SlotMappingCanvas({
               type="button"
               role="button"
               tabIndex={0}
+              draggable={!!filename}
               aria-label={
                 filename
-                  ? `${s.id}, currently ${filename}, press Enter to replace with armed image`
+                  ? `${s.id}, currently ${filename}, drag to another slot to swap, or press Enter to replace with armed image`
                   : `${s.id}, empty, press Enter to drop armed image`
               }
               onClick={() => onActivateSlot(s.id)}
@@ -835,6 +960,14 @@ function SlotMappingCanvas({
                   onActivateSlot(s.id);
                 }
               }}
+              onDragStart={(e) => {
+                if (!filename) {
+                  e.preventDefault();
+                  return;
+                }
+                e.dataTransfer.setData("text/x-ck-slot", s.id);
+                e.dataTransfer.effectAllowed = "move";
+              }}
               onDragOver={(e) => {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = "move";
@@ -843,9 +976,13 @@ function SlotMappingCanvas({
               onDragLeave={() => onDragOverSlot(null)}
               onDrop={(e) => {
                 e.preventDefault();
-                const name = e.dataTransfer.getData("text/x-ck-image");
-                if (name && depImages.some((f) => f.name === name)) {
-                  onDropOnSlot(s.id, name);
+                e.stopPropagation();
+                const slotId = e.dataTransfer.getData("text/x-ck-slot");
+                const fileName = e.dataTransfer.getData("text/x-ck-image");
+                if (slotId) {
+                  onDropOnSlot(s.id, { kind: "slot", value: slotId });
+                } else if (fileName && depImages.some((f) => f.name === fileName)) {
+                  onDropOnSlot(s.id, { kind: "file", value: fileName });
                 }
               }}
               className={[

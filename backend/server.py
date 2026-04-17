@@ -113,6 +113,8 @@ class ImageToEmailerResponse(BaseModel):
     html: str
     html_universal: str
     mjml: str
+    mjml_compiled_html: str
+    mjml_errors: List[str]
     output_format: str
     preset: str
     blocks_count: int
@@ -302,6 +304,8 @@ async def image_to_emailer(
         html=result.html,
         html_universal=result.html_universal,
         mjml=result.mjml,
+        mjml_compiled_html=result.mjml_compiled_html,
+        mjml_errors=result.mjml_errors,
         output_format=result.output_format,
         preset=result.preset,
         blocks_count=result.blocks_count,
