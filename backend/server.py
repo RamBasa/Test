@@ -31,8 +31,8 @@ from reportlab.lib import colors as rl_colors
 from starlette.middleware.cors import CORSMiddleware
 
 from qc_engine import QCEngine
-from qc_engine.models import ComparisonType, QCReport
-from qc_engine.storage import ReportStore
+from qc_engine.models import BatchRun, ComparisonType, QCReport
+from qc_engine.storage import BatchStore, ReportStore
 
 # -------------------- config --------------------
 ROOT_DIR = Path(__file__).parent
@@ -47,6 +47,7 @@ db = mongo_client[os.environ["DB_NAME"]]
 
 engine = QCEngine(output_dir=UPLOAD_DIR)
 store = ReportStore(db)
+batch_store = BatchStore(db)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -97,6 +98,24 @@ async def health():
         "status": "healthy",
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "vlm_enabled": os.environ.get("QC_ENABLE_VLM", "0") == "1",
+        "vlm_available": getattr(engine.vlm, "available", False),
+        "vlm_model": getattr(engine.vlm, "model_name", None),
+    }
+
+
+@api_router.post("/qc/font")
+async def qc_font(image: UploadFile = File(...)):
+    ref = _save_upload(image)
+    try:
+        result = engine.detect_fonts(ref)
+    except Exception as exc:
+        logger.exception("font detection failed")
+        raise HTTPException(status_code=400, detail=f"Font detection failed: {exc}")
+    return {
+        "image_url": _public_url(ref),
+        "vlm_available": result.vlm_available,
+        "raw": result.raw,
+        "samples": [s.model_dump() for s in result.samples],
     }
 
 
@@ -283,6 +302,256 @@ async def export_report_pdf(report_id: str):
         content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename=report_{report_id}.pdf"},
+    )
+
+
+# -------------------- batch --------------------
+@api_router.post("/qc/batch")
+async def qc_batch(
+    references: List[UploadFile] = File(...),
+    candidates: List[UploadFile] = File(...),
+    type: str = Form("image"),  # image | html | eml | gif
+    labels: Optional[str] = Form(None),  # comma-separated labels, one per pair
+):
+    """Run the same comparison type across many file pairs in one call."""
+    if len(references) != len(candidates):
+        raise HTTPException(
+            status_code=400,
+            detail="references and candidates must have equal length",
+        )
+    import time as _time
+
+    start = _time.time()
+    label_list = [s.strip() for s in labels.split(",")] if labels else []
+
+    report_ids: List[str] = []
+    total_score = 0.0
+    passed = 0
+    failed = 0
+    batch_id = str(uuid.uuid4())
+
+    for idx, (ref_up, cand_up) in enumerate(zip(references, candidates)):
+        ref_path = _save_upload(ref_up)
+        cand_path = _save_upload(cand_up)
+        try:
+            if type == "image":
+                report = engine.run_image(ref_path, cand_path)
+            elif type in ("html", "eml"):
+                report = engine.run_html(ref_path, cand_path, mode=type)
+            elif type == "gif":
+                report = engine.run_gif(ref_path, cand_path)
+            else:
+                raise HTTPException(
+                    status_code=400, detail=f"unsupported batch type: {type}"
+                )
+        except Exception as exc:
+            logger.exception("batch item failed")
+            raise HTTPException(status_code=400, detail=f"Item {idx} failed: {exc}")
+
+        report.batch_id = batch_id
+        report.reference_url = _public_url(ref_path)
+        report.candidate_url = _public_url(cand_path)
+        if idx < len(label_list):
+            report.label = label_list[idx]
+        else:
+            report.label = f"{ref_up.filename} vs {cand_up.filename}"
+
+        await store.save(report)
+        report_ids.append(report.id)
+        total_score += report.score
+        if report.passed:
+            passed += 1
+        else:
+            failed += 1
+
+    total = len(report_ids)
+    avg = total_score / total if total else 0.0
+    batch = BatchRun(
+        id=batch_id,
+        comparison_type=ComparisonType(type) if type in ("image", "html", "eml", "gif") else ComparisonType.IMAGE,
+        total=total,
+        passed=passed,
+        failed=failed,
+        average_score=avg,
+        duration_ms=(_time.time() - start) * 1000,
+        report_ids=report_ids,
+    )
+    await batch_store.save(batch)
+    return json.loads(batch.model_dump_json())
+
+
+@api_router.get("/qc/batches")
+async def list_batches(limit: int = 50):
+    docs = await batch_store.list(limit=limit)
+    for d in docs:
+        if isinstance(d.get("created_at"), datetime):
+            d["created_at"] = d["created_at"].isoformat()
+    return {"batches": docs, "total": len(docs)}
+
+
+@api_router.get("/qc/batches/{batch_id}")
+async def get_batch(batch_id: str):
+    doc = await batch_store.get(batch_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    if isinstance(doc.get("created_at"), datetime):
+        doc["created_at"] = doc["created_at"].isoformat()
+    reports = await store.list(limit=500, batch_id=batch_id)
+    for r in reports:
+        if isinstance(r.get("created_at"), datetime):
+            r["created_at"] = r["created_at"].isoformat()
+    doc["reports"] = reports
+    return doc
+
+
+@api_router.get("/qc/batches/{batch_id}/export.csv")
+async def export_batch_csv(batch_id: str):
+    import csv
+
+    batch = await batch_store.get(batch_id)
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    reports = await store.list(limit=1000, batch_id=batch_id)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "report_id",
+            "label",
+            "type",
+            "verdict",
+            "score",
+            "issues",
+            "critical",
+            "major",
+            "minor",
+            "reference",
+            "candidate",
+            "created_at",
+        ]
+    )
+    for r in reports:
+        issues = r.get("issues") or []
+        counts = {"critical": 0, "major": 0, "minor": 0}
+        for i in issues:
+            sev = i.get("severity")
+            if sev in counts:
+                counts[sev] += 1
+        created = r.get("created_at")
+        if isinstance(created, datetime):
+            created = created.isoformat()
+        writer.writerow(
+            [
+                r.get("id"),
+                r.get("label") or "",
+                r.get("comparison_type"),
+                "PASS" if r.get("passed") else "FAIL",
+                f"{r.get('score', 0):.2f}",
+                len(issues),
+                counts["critical"],
+                counts["major"],
+                counts["minor"],
+                r.get("reference_file", ""),
+                r.get("candidate_file", ""),
+                created,
+            ]
+        )
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f"attachment; filename=batch_{batch_id}.csv"
+        },
+    )
+
+
+@api_router.get("/qc/batches/{batch_id}/export.pdf")
+async def export_batch_pdf(batch_id: str):
+    batch = await batch_store.get(batch_id)
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    reports = await store.list(limit=1000, batch_id=batch_id)
+
+    buf = io.BytesIO()
+    pdf = SimpleDocTemplate(buf, pagesize=LETTER, title=f"QC Batch {batch_id}")
+    styles = getSampleStyleSheet()
+    story = []
+    story.append(Paragraph("<b>QC Batch Report</b>", styles["Title"]))
+    story.append(
+        Paragraph(
+            f"<font color='#666'>Batch: {batch_id} · Type: {batch['comparison_type']}</font>",
+            styles["Normal"],
+        )
+    )
+    story.append(Spacer(1, 10))
+    story.append(
+        Paragraph(
+            f"<b>Total:</b> {batch['total']} · "
+            f"<font color='#34C759'><b>Passed: {batch['passed']}</b></font> · "
+            f"<font color='#FF3B30'><b>Failed: {batch['failed']}</b></font> · "
+            f"<b>Avg score:</b> {batch['average_score']:.1f}/100",
+            styles["Heading3"],
+        )
+    )
+    story.append(Spacer(1, 10))
+
+    header = ["Label", "Type", "Verdict", "Score", "Issues"]
+    data = [header]
+    for r in reports:
+        data.append(
+            [
+                (r.get("label") or r.get("id", "")[:8])[:48],
+                r.get("comparison_type", ""),
+                "PASS" if r.get("passed") else "FAIL",
+                f"{r.get('score', 0):.1f}",
+                str(len(r.get("issues") or [])),
+            ]
+        )
+    tbl = Table(data, colWidths=[240, 60, 60, 60, 60])
+    tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), rl_colors.HexColor("#141414")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), rl_colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ("GRID", (0, 0), (-1, -1), 0.25, rl_colors.grey),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]
+        )
+    )
+    story.append(tbl)
+    story.append(Spacer(1, 14))
+
+    # Per-report one-paragraph details
+    for r in reports:
+        verdict_hex = "#34C759" if r.get("passed") else "#FF3B30"
+        story.append(
+            Paragraph(
+                f"<font color='{verdict_hex}'><b>{'PASS' if r.get('passed') else 'FAIL'}</b></font> "
+                f"— <b>{(r.get('label') or r.get('id', ''))}</b> · "
+                f"score {r.get('score', 0):.1f}/100 · {len(r.get('issues') or [])} issue(s)",
+                styles["Normal"],
+            )
+        )
+        story.append(
+            Paragraph(
+                (r.get("summary") or "").replace("<", "&lt;").replace(">", "&gt;"),
+                styles["Normal"],
+            )
+        )
+        story.append(Spacer(1, 8))
+
+    pdf.build(story)
+    pdf_bytes = buf.getvalue()
+    buf.close()
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename=batch_{batch_id}.pdf"
+        },
     )
 
 

@@ -6,6 +6,8 @@ import {
     FilmStrip,
     DeviceMobile,
     Palette,
+    TextAa,
+    Stack,
     FileText,
     Scan,
     ArrowUpRight,
@@ -18,6 +20,8 @@ const NAV = [
     { to: "/compare/gif", label: "GIF / Motion", icon: FilmStrip },
     { to: "/compare/responsive", label: "Responsive", icon: DeviceMobile },
     { to: "/brand", label: "Brand Check", icon: Palette },
+    { to: "/font", label: "Fonts", icon: TextAa },
+    { to: "/batch", label: "Batch Runs", icon: Stack },
     { to: "/reports", label: "Reports", icon: FileText },
 ];
 

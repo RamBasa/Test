@@ -6,6 +6,8 @@ import {
     FilmStrip,
     DeviceMobile,
     Palette,
+    TextAa,
+    Stack,
     ArrowUpRight,
     ChartLineUp,
     FileText,
@@ -49,6 +51,20 @@ const TOOLS = [
         desc: "Dominant palette vs approved brand colors.",
         icon: Palette,
         accent: "#FF3B30",
+    },
+    {
+        to: "/font",
+        title: "Font Detection",
+        desc: "Identify typefaces with a local vision-language model.",
+        icon: TextAa,
+        accent: "#A855F7",
+    },
+    {
+        to: "/batch",
+        title: "Batch Validation",
+        desc: "Run many pairs at once. Export CSV + aggregated PDF.",
+        icon: Stack,
+        accent: "#2DD4BF",
     },
 ];
 

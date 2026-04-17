@@ -23,6 +23,7 @@ from .models import (
     HtmlDiffResult,
     GifDiffResult,
     BrandValidationResult,
+    BatchRun,
 )
 
 __all__ = [
@@ -35,6 +36,7 @@ __all__ = [
     "HtmlDiffResult",
     "GifDiffResult",
     "BrandValidationResult",
+    "BatchRun",
 ]
 
 __version__ = "0.1.0"

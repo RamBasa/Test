@@ -399,41 +399,101 @@ function BrandPalette({ payload, referenceUrl }) {
 function HtmlDiff({ payload }) {
     const added = payload.added_lines || [];
     const removed = payload.removed_lines || [];
+    const refRender = payload.reference_render_url;
+    const candRender = payload.candidate_render_url;
+    const overlay = payload.visual_overlay_url;
+    const visualSsim = payload.visual_similarity_ssim;
+    const pixelDiff = payload.visual_pixel_diff_ratio;
+
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-px rounded-md overflow-hidden bg-[#1f1f1f]">
-            <div className="bg-[#0d0d0d]">
-                <div className="px-4 py-2 border-b border-[#1f1f1f] bg-[#0a0a0a] font-mono text-[10px] uppercase tracking-wider text-muted-foreground flex justify-between">
-                    <span>removed · reference-only</span>
-                    <span>{removed.length}</span>
+        <div className="space-y-5">
+            {refRender && candRender && (
+                <div className="rounded-md border border-[#1f1f1f] bg-[#0d0d0d] overflow-hidden">
+                    <div className="h-10 px-3 flex items-center justify-between border-b border-[#1f1f1f] bg-[#0a0a0a]">
+                        <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                            rendered visual diff · playwright
+                        </div>
+                        <div className="font-mono text-[11px] text-muted-foreground">
+                            ssim{" "}
+                            <span className="text-foreground">
+                                {(visualSsim || 0).toFixed(4)}
+                            </span>
+                            {" · "}pixel drift{" "}
+                            <span className="text-foreground">
+                                {((pixelDiff || 0) * 100).toFixed(2)}%
+                            </span>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-[#1f1f1f]">
+                        <RenderPane
+                            label="reference"
+                            src={`${process.env.REACT_APP_BACKEND_URL}${refRender}`}
+                        />
+                        <RenderPane
+                            label="candidate"
+                            src={`${process.env.REACT_APP_BACKEND_URL}${candRender}`}
+                        />
+                        <RenderPane
+                            label="diff overlay"
+                            src={`${process.env.REACT_APP_BACKEND_URL}${overlay}`}
+                        />
+                    </div>
                 </div>
-                <div className="max-h-[420px] overflow-auto font-mono text-xs p-4">
-                    {removed.length === 0 ? (
-                        <div className="text-muted-foreground">—</div>
-                    ) : (
-                        removed.map((l, i) => (
-                            <div key={i} className="removed px-2 py-0.5">
-                                − {l}
-                            </div>
-                        ))
-                    )}
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-px rounded-md overflow-hidden bg-[#1f1f1f]">
+                <div className="bg-[#0d0d0d]">
+                    <div className="px-4 py-2 border-b border-[#1f1f1f] bg-[#0a0a0a] font-mono text-[10px] uppercase tracking-wider text-muted-foreground flex justify-between">
+                        <span>removed · reference-only</span>
+                        <span>{removed.length}</span>
+                    </div>
+                    <div className="max-h-[420px] overflow-auto font-mono text-xs p-4">
+                        {removed.length === 0 ? (
+                            <div className="text-muted-foreground">—</div>
+                        ) : (
+                            removed.map((l, i) => (
+                                <div key={i} className="removed px-2 py-0.5">
+                                    − {l}
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+                <div className="bg-[#0d0d0d]">
+                    <div className="px-4 py-2 border-b border-[#1f1f1f] bg-[#0a0a0a] font-mono text-[10px] uppercase tracking-wider text-muted-foreground flex justify-between">
+                        <span>added · candidate-only</span>
+                        <span>{added.length}</span>
+                    </div>
+                    <div className="max-h-[420px] overflow-auto font-mono text-xs p-4">
+                        {added.length === 0 ? (
+                            <div className="text-muted-foreground">—</div>
+                        ) : (
+                            added.map((l, i) => (
+                                <div key={i} className="added px-2 py-0.5">
+                                    + {l}
+                                </div>
+                            ))
+                        )}
+                    </div>
                 </div>
             </div>
-            <div className="bg-[#0d0d0d]">
-                <div className="px-4 py-2 border-b border-[#1f1f1f] bg-[#0a0a0a] font-mono text-[10px] uppercase tracking-wider text-muted-foreground flex justify-between">
-                    <span>added · candidate-only</span>
-                    <span>{added.length}</span>
-                </div>
-                <div className="max-h-[420px] overflow-auto font-mono text-xs p-4">
-                    {added.length === 0 ? (
-                        <div className="text-muted-foreground">—</div>
-                    ) : (
-                        added.map((l, i) => (
-                            <div key={i} className="added px-2 py-0.5">
-                                + {l}
-                            </div>
-                        ))
-                    )}
-                </div>
+        </div>
+    );
+}
+
+function RenderPane({ label, src }) {
+    return (
+        <div className="bg-[#0d0d0d]">
+            <div className="px-3 py-2 border-b border-[#1f1f1f] bg-[#0a0a0a] font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                {label}
+            </div>
+            <div className="p-3 min-h-[280px] max-h-[500px] overflow-auto diff-checker-bg">
+                <img
+                    src={src}
+                    alt={label}
+                    loading="lazy"
+                    className="w-full h-auto border border-[#1f1f1f] bg-white"
+                />
             </div>
         </div>
     );

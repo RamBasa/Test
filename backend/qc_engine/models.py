@@ -57,6 +57,12 @@ class HtmlDiffResult(BaseModel):
     structural_diff: Dict[str, Any]
     subject_match: Optional[bool] = None  # EML only
     from_match: Optional[bool] = None
+    # Optional visual-diff fields populated when Playwright is available
+    reference_render_url: Optional[str] = None
+    candidate_render_url: Optional[str] = None
+    visual_similarity_ssim: Optional[float] = None
+    visual_pixel_diff_ratio: Optional[float] = None
+    visual_overlay_url: Optional[str] = None
 
 
 class GifFrameDiff(BaseModel):
@@ -105,3 +111,19 @@ class QCReport(BaseModel):
     candidate_url: Optional[str] = None
     result_payload: Dict[str, Any] = Field(default_factory=dict)
     duration_ms: float = 0.0
+    batch_id: Optional[str] = None
+    label: Optional[str] = None
+
+
+class BatchRun(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    comparison_type: ComparisonType
+    total: int
+    passed: int
+    failed: int
+    average_score: float
+    duration_ms: float
+    report_ids: List[str]

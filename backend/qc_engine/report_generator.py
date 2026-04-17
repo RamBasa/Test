@@ -365,7 +365,7 @@ def build_report(
     summary = f"{'PASS' if passed else 'FAIL'} · score {score:.1f} · {len(issues)} issue(s)"
     narrative = _narrative(comparison_type, passed, score, issues, payload)
     if vlm_narrative:
-        narrative += "\n\n—— AI analysis (Qwen2-VL) ——\n" + vlm_narrative
+        narrative += "\n\n—— AI analysis ——\n" + vlm_narrative
 
     return QCReport(
         comparison_type=comparison_type,

@@ -8,6 +8,8 @@ import HtmlCompare from "@/pages/HtmlCompare";
 import GifCompare from "@/pages/GifCompare";
 import ResponsivePreview from "@/pages/ResponsivePreview";
 import BrandValidator from "@/pages/BrandValidator";
+import BatchCompare from "@/pages/BatchCompare";
+import FontDetect from "@/pages/FontDetect";
 import Reports from "@/pages/Reports";
 import ReportDetail from "@/pages/ReportDetail";
 
@@ -23,6 +25,8 @@ function App() {
                         <Route path="/compare/gif" element={<GifCompare />} />
                         <Route path="/compare/responsive" element={<ResponsivePreview />} />
                         <Route path="/brand" element={<BrandValidator />} />
+                        <Route path="/font" element={<FontDetect />} />
+                        <Route path="/batch" element={<BatchCompare />} />
                         <Route path="/reports" element={<Reports />} />
                         <Route path="/reports/:id" element={<ReportDetail />} />
                     </Route>
