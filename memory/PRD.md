@@ -1,0 +1,29 @@
+# ConvertKit - Product Requirements Document
+
+## Problem Statement
+Build a web-based conversion tool for Image → HTML, PDF → Image, EML → Image with drag-drop upload, live preview, code panel, and export (HTML / ZIP / PNGs). Fully LOCAL processing — no paid LLM APIs.
+
+## Architecture
+- **Frontend**: React (CRA + CRACO), Tailwind, React Router, react-dropzone, iconoir-react, sonner toasts, Swiss Brutalist design (Chivo, IBM Plex Sans, JetBrains Mono, #002FA7 accent).
+- **Backend**: FastAPI + Motor (Mongo) for job logging. Conversions:
+  - Image→HTML: OpenCV + pytesseract OCR + heuristic block classification → Tailwind or Vanilla CSS output.
+  - PDF→Image: pdf2image + poppler-utils.
+  - EML→Image: Python email parser + Playwright Chromium full-page screenshot.
+
+## Endpoints (all /api)
+- GET  /api/ · /api/health
+- POST /api/convert/image-to-html (multipart: file, framework, fidelity)
+- POST /api/convert/pdf-to-image  (multipart: file, dpi)
+- POST /api/convert/eml-to-image  (multipart: file, width)
+- POST /api/convert/export-zip    (json: html, css, filename)
+- GET  /api/jobs/recent
+
+## Status
+- 2026-02-10: MVP complete. All three converters working end-to-end. UI has three tabs with dropzone, preview, code, export buttons.
+
+## Backlog
+- P1: Recent-conversions drawer (endpoint already exists)
+- P1: Image→HTML semantic element detection (buttons, cards) via contour analysis
+- P2: PDF → extract text layer alongside raster (double output)
+- P2: Light vision-transformer captioning (BLIP) as optional boost for Image→HTML
+- P2: API key / auth for rate-limited public deploy

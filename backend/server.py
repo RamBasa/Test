@@ -1,88 +1,268 @@
-from fastapi import FastAPI, APIRouter
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
+"""Conversion Tool API — FastAPI backend.
 
+Endpoints (all under /api):
+  GET  /api/                          — health
+  POST /api/convert/image-to-html     — image upload -> HTML+CSS
+  POST /api/convert/pdf-to-image      — PDF upload -> per-page PNGs
+  POST /api/convert/eml-to-image      — EML upload -> rendered PNG
+  POST /api/convert/export-zip        — zip HTML+CSS into a downloadable archive
+
+MongoDB is used to log conversion jobs for a "Recent Conversions" feed.
+"""
+from __future__ import annotations
+
+import io
+import logging
+import os
+import uuid
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import List, Literal, Optional
+
+from fastapi import APIRouter, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
+from dotenv import load_dotenv
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, Field
+from starlette.middleware.cors import CORSMiddleware
+
+from converter.image_to_html import convert_image_to_html
+from converter.pdf_to_image import convert_pdf_to_images
+from converter.eml_to_image import convert_eml_to_image
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
+# ----- Mongo -----
+mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[os.environ["DB_NAME"]]
 
-# Create the main app without a prefix
-app = FastAPI()
-
-# Create a router with the /api prefix
+# ----- App -----
+app = FastAPI(title="ConvertKit API", version="1.0.0")
 api_router = APIRouter(prefix="/api")
-
-
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
-
-# Include the router in the main app
-app.include_router(api_router)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("convertkit")
+
+
+# ----- Models -----
+class JobRecord(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    kind: Literal["image-to-html", "pdf-to-image", "eml-to-image"]
+    filename: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    meta: dict = Field(default_factory=dict)
+
+
+class ImageToHtmlResponse(BaseModel):
+    id: str
+    html: str
+    css: str
+    components: List[str]
+    dominant_colors: List[str]
+    blocks_count: int
+    preview_b64: str
+    framework: str
+
+
+class PdfPageOut(BaseModel):
+    index: int
+    width: int
+    height: int
+    png_b64: str
+
+
+class PdfToImageResponse(BaseModel):
+    id: str
+    page_count: int
+    pages: List[PdfPageOut]
+
+
+class EmlToImageResponse(BaseModel):
+    id: str
+    subject: str
+    sender: str
+    recipient: str
+    date: str
+    png_b64: str
+    width: int
+    height: int
+    attachments: List[str]
+
+
+class ExportZipRequest(BaseModel):
+    filename: str = "conversion.zip"
+    html: str
+    css: Optional[str] = ""
+
+
+# ----- Helpers -----
+async def _log_job(record: JobRecord) -> None:
+    try:
+        await db.conversion_jobs.insert_one(record.model_dump())
+    except Exception as e:
+        logger.warning("Failed to log job: %s", e)
+
+
+# ----- Routes -----
+@api_router.get("/")
+async def root():
+    return {"service": "ConvertKit API", "status": "ok"}
+
+
+@api_router.get("/health")
+async def health():
+    return {"status": "healthy"}
+
+
+@api_router.post("/convert/image-to-html", response_model=ImageToHtmlResponse)
+async def image_to_html(
+    file: UploadFile = File(...),
+    framework: str = Form("tailwind"),
+    fidelity: int = Form(70),
+):
+    if framework not in ("tailwind", "vanilla"):
+        framework = "tailwind"
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "Empty file")
+    if len(data) > 12 * 1024 * 1024:
+        raise HTTPException(413, "File too large (max 12MB)")
+    try:
+        result = convert_image_to_html(data, framework=framework, fidelity=fidelity)  # type: ignore[arg-type]
+    except Exception as e:
+        logger.exception("image_to_html failed")
+        raise HTTPException(500, f"Conversion failed: {e}") from e
+
+    record = JobRecord(
+        kind="image-to-html",
+        filename=file.filename or "upload.png",
+        meta={
+            "framework": framework,
+            "blocks": result.blocks_count,
+            "components": result.components,
+        },
+    )
+    await _log_job(record)
+    return ImageToHtmlResponse(
+        id=record.id,
+        html=result.html,
+        css=result.css,
+        components=result.components,
+        dominant_colors=result.dominant_colors,
+        blocks_count=result.blocks_count,
+        preview_b64=result.preview_b64,
+        framework=framework,
+    )
+
+
+@api_router.post("/convert/pdf-to-image", response_model=PdfToImageResponse)
+async def pdf_to_image(file: UploadFile = File(...), dpi: int = Form(120)):
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "Empty file")
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(413, "File too large (max 25MB)")
+    try:
+        pages = convert_pdf_to_images(data, dpi=max(72, min(dpi, 200)))
+    except Exception as e:
+        logger.exception("pdf_to_image failed")
+        raise HTTPException(500, f"Conversion failed: {e}") from e
+
+    record = JobRecord(
+        kind="pdf-to-image",
+        filename=file.filename or "upload.pdf",
+        meta={"pages": len(pages), "dpi": dpi},
+    )
+    await _log_job(record)
+    return PdfToImageResponse(
+        id=record.id,
+        page_count=len(pages),
+        pages=[PdfPageOut(**p.__dict__) for p in pages],
+    )
+
+
+@api_router.post("/convert/eml-to-image", response_model=EmlToImageResponse)
+async def eml_to_image(file: UploadFile = File(...), width: int = Form(860)):
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "Empty file")
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(413, "File too large (max 15MB)")
+    try:
+        res = await convert_eml_to_image(data, width=max(480, min(width, 1400)))
+    except Exception as e:
+        logger.exception("eml_to_image failed")
+        raise HTTPException(500, f"Conversion failed: {e}") from e
+
+    record = JobRecord(
+        kind="eml-to-image",
+        filename=file.filename or "message.eml",
+        meta={"subject": res.subject, "attachments": res.attachments},
+    )
+    await _log_job(record)
+    return EmlToImageResponse(
+        id=record.id,
+        subject=res.subject,
+        sender=res.sender,
+        recipient=res.recipient,
+        date=res.date,
+        png_b64=res.png_b64,
+        width=res.width,
+        height=res.height,
+        attachments=res.attachments,
+    )
+
+
+@api_router.post("/convert/export-zip")
+async def export_zip(body: ExportZipRequest):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        # If vanilla -> include styles.css, else leave pure html
+        if body.css:
+            zf.writestr("index.html", body.html)
+            zf.writestr("styles.css", body.css)
+        else:
+            zf.writestr("index.html", body.html)
+        zf.writestr(
+            "README.txt",
+            "Generated by ConvertKit\n"
+            "Open index.html in a browser to view the reconstruction.\n",
+        )
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{body.filename}"'
+        },
+    )
+
+
+@api_router.get("/jobs/recent")
+async def recent_jobs(limit: int = 10):
+    limit = max(1, min(limit, 50))
+    cursor = db.conversion_jobs.find({}, {"_id": 0}).sort("created_at", -1).limit(limit)
+    items = await cursor.to_list(limit)
+    return {"items": items}
+
+
+# Register
+app.include_router(api_router)
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
