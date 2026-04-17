@@ -69,7 +69,7 @@ def _save_upload(file: UploadFile, suffix_fallback: str = "") -> Path:
 
 
 def _public_url(path: Path) -> str:
-    return f"/uploads/{path.name}"
+    return f"/api/uploads/{path.name}"
 
 
 async def _persist_and_return(report: QCReport, reference_path: Optional[Path], candidate_path: Optional[Path]):
@@ -288,7 +288,8 @@ async def export_report_pdf(report_id: str):
 
 app.include_router(api_router)
 
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
+# Uploads must live under /api so ingress routes them to backend port 8001.
+app.mount("/api/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 app.add_middleware(
     CORSMiddleware,

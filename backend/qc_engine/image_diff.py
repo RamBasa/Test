@@ -109,6 +109,6 @@ def compare_images(
         reference_size=ref_size,
         candidate_size=cand_size,
         diff_regions=boxes,
-        heatmap_url=f"/uploads/{heatmap_path.name}",
-        overlay_url=f"/uploads/{overlay_path.name}",
+        heatmap_url=f"/api/uploads/{heatmap_path.name}",
+        overlay_url=f"/api/uploads/{overlay_path.name}",
     )
