@@ -21,6 +21,7 @@ Build a web-based conversion tool for Image → HTML, PDF → Image, EML → Ima
 ## Status
 - 2026-02-10: MVP complete. All three converters working end-to-end. UI has three tabs with dropzone, preview, code, export buttons.
 - 2026-02-10: Added **Image → Emailer** (4th tab). Email-safe HTML output (`<table>` only, no `<div>`, `<style>` block + inline styles). Supports multi-file dependent images that get bundled with `index.html` into a ZIP in the same folder. Backend endpoint `/api/convert/image-to-emailer` with Y-ordered slot assignment. 24/24 backend tests pass.
+- 2026-02-10: Emailer v2 — (a) **Named slot assignment** via drag-and-drop overlay (`/api/convert/emailer/analyze` returns slot IDs + pct coords; frontend SlotMappingCanvas lets users drag image chips onto rectangles). (b) **Client presets**: universal / outlook (MSO conditionals) / gmail (strips `<style>`) / yahoo (`border-collapse:separate`). (c) **MJML export** alongside HTML. 23/23 backend tests pass.
 
 ## Backlog
 - P1: Recent-conversions drawer (endpoint already exists)
