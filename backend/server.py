@@ -186,7 +186,7 @@ class ResponsivePreviewRequest(BaseModel):
 
 @api_router.post("/qc/responsive")
 async def qc_responsive(body: ResponsivePreviewRequest):
-    """Returns the configured viewports for the frontend to render iframes."""
+    """Legacy URL-iframe preview. Returns viewports for the FE to build iframes."""
     return {
         "url": body.url,
         "viewports": [
@@ -196,6 +196,44 @@ async def qc_responsive(body: ResponsivePreviewRequest):
             {"label": "Desktop", "width": 1920, "height": 1080, "icon": "monitor"},
         ],
     }
+
+
+@api_router.post("/qc/responsive-qc")
+async def qc_responsive_qc(
+    file: Optional[UploadFile] = File(None),
+    url: Optional[str] = Form(None),
+    theme: str = Form("light"),
+    variant: str = Form("html"),  # "html" | "emailer"
+):
+    """Render an uploaded HTML/ZIP on 6 device viewports and return a QCReport."""
+    if not file and not url:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide either a file (html/zip) or a url.",
+        )
+    saved: Optional[Path] = None
+    uploaded_filename: Optional[str] = None
+    if file:
+        saved = _save_upload(file)
+        uploaded_filename = file.filename
+    try:
+        report = engine.run_responsive(
+            uploaded_path=saved,
+            uploaded_filename=uploaded_filename,
+            url=url,
+            theme=theme,
+            variant=variant,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.exception("responsive QC failed")
+        raise HTTPException(status_code=400, detail=f"Responsive QC failed: {exc}")
+
+    if saved:
+        report.reference_url = _public_url(saved)
+    await store.save(report)
+    return JSONResponse(content=json.loads(report.model_dump_json()))
 
 
 @api_router.get("/qc/reports")

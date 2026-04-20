@@ -16,6 +16,7 @@ from .models import (
     ImageDiffResult,
     QCIssue,
     QCReport,
+    ResponsiveQCResult,
     Severity,
 )
 
@@ -258,6 +259,30 @@ def _brand_issues(result: BrandValidationResult) -> List[QCIssue]:
     return issues
 
 
+_RESP_SEVERITY = {
+    "critical": Severity.CRITICAL,
+    "major": Severity.MAJOR,
+    "minor": Severity.MINOR,
+    "info": Severity.INFO,
+}
+
+
+def _responsive_issues(result: ResponsiveQCResult) -> List[QCIssue]:
+    issues: List[QCIssue] = []
+    for dev in result.devices:
+        for i in dev.issues:
+            issues.append(
+                QCIssue(
+                    code=i.code,
+                    title=f"[{dev.device}] {i.code.replace('RESP_', '').replace('_', ' ').title()}",
+                    description=f"{dev.device} ({dev.width}×{dev.height}): {i.message}",
+                    severity=_RESP_SEVERITY.get(i.severity, Severity.MINOR),
+                    meta={"device": dev.device, "width": dev.width, "height": dev.height},
+                )
+            )
+    return issues
+
+
 def _score(issues: List[QCIssue]) -> float:
     penalty = 0.0
     for i in issues:
@@ -324,6 +349,22 @@ def _narrative(ct: ComparisonType, passed: bool, score: float, issues: List[QCIs
             f"{len(payload.approved_matches)} approved colors matched, "
             f"{len(payload.unapproved_colors)} unapproved colors observed."
         )
+    elif ct in (
+        ComparisonType.RESPONSIVE,
+        ComparisonType.RESPONSIVE_EMAILER,
+        ComparisonType.RESPONSIVE_HTML,
+    ) and isinstance(payload, ResponsiveQCResult):
+        body_lines.append(
+            f"Rendered on {payload.total_devices} device viewports ({payload.theme} mode). "
+            f"{payload.devices_passed} passed · {payload.devices_failed} failed."
+        )
+        for d in payload.devices:
+            body_lines.append(
+                f"  · {d.device} ({d.width}×{d.height}): "
+                f"{'PASS' if d.passed else 'FAIL'}"
+                f" — {len(d.issues)} issue(s), overflow {d.horizontal_overflow_px}px"
+            )
+
 
     if issues:
         top = sorted(
@@ -357,6 +398,12 @@ def build_report(
         issues = _gif_issues(payload)
     elif comparison_type == ComparisonType.BRAND:
         issues = _brand_issues(payload)
+    elif comparison_type in (
+        ComparisonType.RESPONSIVE,
+        ComparisonType.RESPONSIVE_EMAILER,
+        ComparisonType.RESPONSIVE_HTML,
+    ):
+        issues = _responsive_issues(payload)
     else:
         issues = []
 

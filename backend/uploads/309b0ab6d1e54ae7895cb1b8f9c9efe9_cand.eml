@@ -1,0 +1,14 @@
+Content-Type: multipart/alternative;
+ boundary="===============5732740371464563608=="
+MIME-Version: 1.0
+Subject: Test Email Subject
+From: sender@example.com
+To: recipient@example.com
+
+--===============5732740371464563608==
+Content-Type: text/html; charset="us-ascii"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+
+<html><body><h1>Hello</h1></body></html>
+--===============5732740371464563608==--

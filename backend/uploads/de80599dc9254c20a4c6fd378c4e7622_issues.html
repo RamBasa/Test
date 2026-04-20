@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Page with Issues</title>
+    <style>
+        body { margin: 0; padding: 10px; font-family: Arial, sans-serif; }
+        .small-text { font-size: 8px; }
+        .overflow-div { width: 1600px; height: 50px; background: red; }
+        .clipped { position: absolute; left: 0; width: 2000px; height: 30px; background: blue; }
+    </style>
+</head>
+<body>
+    <h1>Test Page with Issues</h1>
+    <p class="small-text">This text is too small at 8px</p>
+    <img src="missing.png" alt="Broken image">
+    <div class="overflow-div">This div is 1600px wide causing horizontal overflow</div>
+    <div class="clipped">This element is clipped beyond viewport</div>
+</body>
+</html>

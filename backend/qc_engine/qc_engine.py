@@ -15,8 +15,9 @@ from .gif_diff import compare_gifs
 from .html_diff import compare_html
 from .html_render import render_eml_body, render_html_file
 from .image_diff import compare_images
-from .models import ComparisonType, QCReport
+from .models import ComparisonType, QCReport, ResponsiveQCResult
 from .report_generator import build_report
+from .responsive_qc import run_responsive_qc
 from .vision_model import VisionLanguageAdapter, build_adapter
 
 
@@ -185,3 +186,40 @@ class QCEngine:
     # ---------- font detection ----------
     def detect_fonts(self, image_path: str | Path) -> FontDetectionResult:
         return detect_fonts(str(image_path), self.vlm)
+
+    # ---------- responsive QC ----------
+    def run_responsive(
+        self,
+        *,
+        uploaded_path: Optional[str | Path] = None,
+        uploaded_filename: Optional[str] = None,
+        url: Optional[str] = None,
+        theme: str = "light",
+        variant: str = "html",  # "html" | "emailer"
+        report_id: Optional[str] = None,
+    ) -> QCReport:
+        import time as _time
+
+        start = _time.time()
+        report_id = report_id or f"resp_{int(_time.time()*1000)}"
+        raw = run_responsive_qc(
+            output_dir=self.output_dir,
+            report_id=report_id,
+            uploaded_path=Path(uploaded_path) if uploaded_path else None,
+            uploaded_filename=uploaded_filename,
+            url=url,
+            theme=theme,
+        )
+        payload = ResponsiveQCResult(**raw)
+
+        ct = (
+            ComparisonType.RESPONSIVE_EMAILER
+            if variant == "emailer"
+            else ComparisonType.RESPONSIVE_HTML
+        )
+        return build_report(
+            ct,
+            payload,
+            reference_file=str(uploaded_path) if uploaded_path else None,
+            duration_ms=(_time.time() - start) * 1000,
+        )

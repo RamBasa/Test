@@ -7,6 +7,11 @@ import ImageCompare from "@/pages/ImageCompare";
 import HtmlCompare from "@/pages/HtmlCompare";
 import GifCompare from "@/pages/GifCompare";
 import ResponsivePreview from "@/pages/ResponsivePreview";
+import {
+    ResponsiveEmailerPage,
+    ResponsiveHtmlPage,
+} from "@/pages/ResponsiveQC";
+import AnimatedBanners from "@/pages/AnimatedBanners";
 import BrandValidator from "@/pages/BrandValidator";
 import BatchCompare from "@/pages/BatchCompare";
 import FontDetect from "@/pages/FontDetect";
@@ -24,6 +29,9 @@ function App() {
                         <Route path="/compare/html" element={<HtmlCompare />} />
                         <Route path="/compare/gif" element={<GifCompare />} />
                         <Route path="/compare/responsive" element={<ResponsivePreview />} />
+                        <Route path="/compare/responsive-emailer" element={<ResponsiveEmailerPage />} />
+                        <Route path="/compare/responsive-html" element={<ResponsiveHtmlPage />} />
+                        <Route path="/compare/animated-banners" element={<AnimatedBanners />} />
                         <Route path="/brand" element={<BrandValidator />} />
                         <Route path="/font" element={<FontDetect />} />
                         <Route path="/batch" element={<BatchCompare />} />

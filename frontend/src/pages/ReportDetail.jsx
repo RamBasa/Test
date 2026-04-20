@@ -125,6 +125,10 @@ export default function ReportDetail() {
                 <HtmlDiff payload={payload} />
             )}
 
+            {(ct === "responsive" ||
+                ct === "responsive_emailer" ||
+                ct === "responsive_html") && <ResponsiveGrid payload={payload} />}
+
             {ct === "gif" && <GifFrames payload={payload} />}
 
             {/* Narrative */}
@@ -196,6 +200,13 @@ function titleFor(ct) {
             return "GIF comparison";
         case "brand":
             return "Brand validation";
+        case "responsive":
+        case "responsive_html":
+            return "Responsive — HTML";
+        case "responsive_emailer":
+            return "Responsive — Emailer";
+        case "animated_banner":
+            return "Animated banner QC";
         default:
             return "QC report";
     }
@@ -324,6 +335,34 @@ function Metrics({ ct, payload }) {
                 <MetricCard
                     label="Palette size"
                     value={payload.palette?.length || 0}
+                />
+            </div>
+        );
+    }
+    if (
+        ct === "responsive" ||
+        ct === "responsive_emailer" ||
+        ct === "responsive_html"
+    ) {
+        return (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <MetricCard
+                    label="Devices tested"
+                    value={payload.total_devices || 0}
+                />
+                <MetricCard
+                    label="Devices passed"
+                    value={payload.devices_passed || 0}
+                    accent="good"
+                />
+                <MetricCard
+                    label="Devices failed"
+                    value={payload.devices_failed || 0}
+                    accent={(payload.devices_failed || 0) > 0 ? "bad" : "good"}
+                />
+                <MetricCard
+                    label="Theme"
+                    value={(payload.theme || "").toUpperCase()}
                 />
             </div>
         );
@@ -530,3 +569,112 @@ function GifFrames({ payload }) {
         </div>
     );
 }
+
+function ResponsiveGrid({ payload }) {
+    const devices = payload.devices || [];
+    return (
+        <section className="rounded-md border border-[#1f1f1f] bg-[#0d0d0d] overflow-hidden">
+            <div className="px-4 py-2 border-b border-[#1f1f1f] bg-[#0a0a0a] flex items-center justify-between">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                    device renders · {devices.length} · theme ·{" "}
+                    <span className="text-foreground">{(payload.theme || "").toUpperCase()}</span>
+                </div>
+                <div className="font-mono text-[11px] text-muted-foreground">
+                    source ·{" "}
+                    <span className="text-foreground">
+                        {(payload.source_url || "").replace("file://", "local file://")}
+                    </span>
+                </div>
+            </div>
+            <div className="p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                {devices.map((d, i) => (
+                    <ResponsiveDeviceCard key={i} device={d} />
+                ))}
+            </div>
+        </section>
+    );
+}
+
+function ResponsiveDeviceCard({ device }) {
+    const shot = device.screenshot_url
+        ? `${process.env.REACT_APP_BACKEND_URL}${device.screenshot_url}`
+        : null;
+    const badgeColor = device.passed
+        ? "text-brand-pass border-brand-pass/30 bg-brand-pass/10"
+        : "text-brand-fail border-brand-fail/30 bg-brand-fail/10";
+    return (
+        <div
+            data-testid={`device-${device.device.toLowerCase().replace(/\W+/g, "-")}`}
+            className="rounded-md border border-[#1f1f1f] bg-[#0a0a0a] overflow-hidden"
+        >
+            <div className="px-3 h-10 border-b border-[#1f1f1f] bg-[#0d0d0d] flex items-center justify-between">
+                <div>
+                    <div className="font-display text-sm font-medium leading-tight">
+                        {device.device}
+                    </div>
+                    <div className="font-mono text-[10px] text-muted-foreground tracking-wider">
+                        {device.width} × {device.height} · {device.kind}
+                    </div>
+                </div>
+                <span
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm font-mono text-[10px] uppercase tracking-wider border ${badgeColor}`}
+                >
+                    {device.passed ? "pass" : "fail"}
+                </span>
+            </div>
+            <div className="p-3 diff-checker-bg max-h-[500px] overflow-auto">
+                {shot ? (
+                    <img
+                        src={shot}
+                        alt={device.device}
+                        className="w-full h-auto border border-[#1f1f1f] bg-white"
+                    />
+                ) : (
+                    <div className="h-48 flex items-center justify-center font-mono text-[11px] text-muted-foreground">
+                        (no screenshot)
+                    </div>
+                )}
+            </div>
+            <div className="grid grid-cols-4 gap-px bg-[#1f1f1f] border-t border-[#1f1f1f]">
+                <Stat label="overflow" value={`${device.horizontal_overflow_px}px`} bad={device.horizontal_overflow_px > 0} />
+                <Stat label="broken" value={device.broken_image_count} bad={device.broken_image_count > 0} />
+                <Stat label="small" value={device.small_text_count} bad={device.small_text_count > 0} />
+                <Stat label="clipped" value={device.clipped_count} bad={device.clipped_count > 0} />
+            </div>
+            {device.issues?.length > 0 && (
+                <div className="p-3 text-xs space-y-1 max-h-40 overflow-auto">
+                    {device.issues.map((i, idx) => (
+                        <div key={idx} className="flex items-start gap-2">
+                            <span
+                                className={`font-mono text-[10px] uppercase tracking-wider shrink-0 mt-0.5 ${
+                                    i.severity === "critical"
+                                        ? "text-brand-fail"
+                                        : i.severity === "major"
+                                        ? "text-brand-warn"
+                                        : "text-muted-foreground"
+                                }`}
+                            >
+                                {i.severity}
+                            </span>
+                            <span className="text-muted-foreground leading-relaxed">{i.message}</span>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function Stat({ label, value, bad }) {
+    return (
+        <div className="bg-[#0a0a0a] px-3 py-2">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                {label}
+            </div>
+            <div className={`font-mono text-sm tabular-nums ${bad ? "text-brand-fail" : "text-foreground"}`}>
+                {value}
+            </div>
+        </div>
+    );
+}
+

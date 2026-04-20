@@ -296,13 +296,13 @@ class TestImageComparison:
         assert "heatmap_url" in payload
         assert "overlay_url" in payload
         
-        # Verify URLs have correct format
+        # Verify URLs have correct format (now prefixed with /api)
         if payload.get("heatmap_url"):
-            assert payload["heatmap_url"].startswith("/uploads/")
+            assert payload["heatmap_url"].startswith("/api/uploads/") or payload["heatmap_url"].startswith("/uploads/")
             assert payload["heatmap_url"].endswith(".png")
         
         if payload.get("overlay_url"):
-            assert payload["overlay_url"].startswith("/uploads/")
+            assert payload["overlay_url"].startswith("/api/uploads/") or payload["overlay_url"].startswith("/uploads/")
             assert payload["overlay_url"].endswith(".png")
 
 

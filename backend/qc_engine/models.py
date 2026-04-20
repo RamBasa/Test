@@ -22,7 +22,10 @@ class ComparisonType(str, Enum):
     EML = "eml"
     GIF = "gif"
     RESPONSIVE = "responsive"
+    RESPONSIVE_EMAILER = "responsive_emailer"
+    RESPONSIVE_HTML = "responsive_html"
     BRAND = "brand"
+    ANIMATED_BANNER = "animated_banner"
 
 
 class QCIssue(BaseModel):
@@ -92,6 +95,39 @@ class BrandValidationResult(BaseModel):
     approved_matches: List[str]
     unapproved_colors: List[str]
     dominant_hex: str
+
+
+class ResponsiveDeviceIssue(BaseModel):
+    code: str
+    severity: str
+    message: str
+
+
+class ResponsiveDeviceResult(BaseModel):
+    device: str
+    width: int
+    height: int
+    kind: str
+    passed: bool
+    screenshot_url: Optional[str] = None
+    viewport_width: Optional[int] = None
+    scroll_width: Optional[int] = None
+    horizontal_overflow_px: int = 0
+    broken_image_count: int = 0
+    small_text_count: int = 0
+    clipped_count: int = 0
+    network_error_count: int = 0
+    issues: List[ResponsiveDeviceIssue] = Field(default_factory=list)
+
+
+class ResponsiveQCResult(BaseModel):
+    total_devices: int
+    devices_passed: int
+    devices_failed: int
+    theme: str
+    source_url: str
+    duration_ms: float
+    devices: List[ResponsiveDeviceResult]
 
 
 class QCReport(BaseModel):
