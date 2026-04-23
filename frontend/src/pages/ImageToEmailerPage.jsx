@@ -17,12 +17,14 @@ import {
   Accessibility,
   Undo,
   Redo,
+  ArrowSeparateVertical,
+  Pin,
 } from "iconoir-react";
 import Dropzone from "../components/Dropzone";
 import { highlightHtml } from "../lib/highlight";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
-const MODES = { PREVIEW: "preview", CODE: "code" };
+const MODES = { PREVIEW: "preview", CODE: "code", DIFF: "diff" };
 const PRESETS = [
   { id: "universal", label: "Universal", hint: "Balanced. Works in most clients." },
   { id: "outlook", label: "Outlook", hint: "MSO conditional + mso-line-height-rule." },
@@ -124,7 +126,17 @@ export default function ImageToEmailerPage() {
   const [dragOverSlot, setDragOverSlot] = useState(null);
   const [armedFilename, setArmedFilename] = useState(null);
   const [srMessage, setSrMessage] = useState(""); // aria-live announcement
+
+  // Queue mode: drops onto the raw image before analysis completes.
+  const [pendingDrops, setPendingDrops] = useState([]); // [{id, filename, x_pct, y_pct}]
+
+  // Diff view: restyled HTML cached per preset, + current left/right picks.
+  const [diffLeft, setDiffLeft] = useState("outlook");
+  const [diffRight, setDiffRight] = useState("gmail");
+  const [restyleCache, setRestyleCache] = useState({}); // {preset: html}
+
   const iframeRef = useRef(null);
+  const mainImageUrlRef = useRef(null);
 
   // Keep ref in sync with state
   useEffect(() => {
@@ -172,6 +184,11 @@ export default function ImageToEmailerPage() {
 
   /* -------- Re-analyze every time the main file changes -------- */
   useEffect(() => {
+    // Clean prior object URL
+    if (mainImageUrlRef.current) {
+      URL.revokeObjectURL(mainImageUrlRef.current);
+      mainImageUrlRef.current = null;
+    }
     if (!file) {
       setAnalysis(null);
       setAssignmentsRaw({});
@@ -179,8 +196,11 @@ export default function ImageToEmailerPage() {
       setHistoryIdx(0);
       setResult(null);
       setArmedFilename(null);
+      setPendingDrops([]);
+      setRestyleCache({});
       return;
     }
+    mainImageUrlRef.current = URL.createObjectURL(file);
     (async () => {
       setAnalyzing(true);
       setAnalysis(null);
@@ -189,6 +209,8 @@ export default function ImageToEmailerPage() {
       setHistoryIdx(0);
       setResult(null);
       setArmedFilename(null);
+      setPendingDrops([]);
+      setRestyleCache({});
       try {
         const fd = new FormData();
         fd.append("file", file);
@@ -203,6 +225,45 @@ export default function ImageToEmailerPage() {
       }
     })();
   }, [file]);
+
+  /* -------- When analysis arrives, resolve any queued pendingDrops -------- */
+  useEffect(() => {
+    if (!analysis?.slots?.length || !pendingDrops.length) return;
+    const slots = analysis.slots;
+    const contains = (s, p) =>
+      p.x_pct >= s.x_pct &&
+      p.x_pct <= s.x_pct + s.w_pct &&
+      p.y_pct >= s.y_pct &&
+      p.y_pct <= s.y_pct + s.h_pct;
+    const centerDist = (s, p) => {
+      const cx = s.x_pct + s.w_pct / 2;
+      const cy = s.y_pct + s.h_pct / 2;
+      return Math.hypot(p.x_pct - cx, p.y_pct - cy);
+    };
+    const keepers = [];
+    const resolvedAssignments = {};
+    for (const drop of pendingDrops) {
+      const hit =
+        slots.find((s) => contains(s, drop)) ||
+        slots
+          .map((s) => ({ s, d: centerDist(s, drop) }))
+          .sort((a, b) => a.d - b.d)
+          .find((x) => x.d < 18)?.s;
+      if (hit) {
+        resolvedAssignments[hit.id] = drop.filename;
+      } else {
+        keepers.push(drop);
+      }
+    }
+    if (Object.keys(resolvedAssignments).length) {
+      setAssignments((prev) => ({ ...prev, ...resolvedAssignments }));
+      setSrMessage(
+        `Queue resolved: ${Object.keys(resolvedAssignments).length} assignment(s) from pre-analysis drops.`
+      );
+    }
+    setPendingDrops(keepers);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [analysis]);
 
   /* -------- Dependent image management -------- */
   const addDepImages = useCallback((files) => {
@@ -384,9 +445,17 @@ export default function ImageToEmailerPage() {
         { headers: { "Content-Type": "multipart/form-data" } }
       );
       setResult(data);
+      // Seed the restyle cache with the current preset so the diff view
+      // never re-fetches what we already have.
+      setRestyleCache({ [data.preset]: data.html });
       toast.success(
         `Generated ${data.output_format.toUpperCase()} · ${data.preset} preset · ${data.slots_count} slot(s).`
       );
+      if (data.mjml_errors?.length) {
+        toast.warning(
+          `MJML compile warnings: ${data.mjml_errors.slice(0, 2).join(" · ")}`
+        );
+      }
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Conversion failed.");
     } finally {
@@ -399,12 +468,20 @@ export default function ImageToEmailerPage() {
     async (nextPreset) => {
       setPreset(nextPreset);
       if (!result?.html_universal) return; // pre-generation, just record the choice
+      // Serve from cache when possible.
+      if (restyleCache[nextPreset]) {
+        setResult((prev) =>
+          prev ? { ...prev, html: restyleCache[nextPreset], preset: nextPreset } : prev
+        );
+        return;
+      }
       setRestyling(true);
       try {
         const { data } = await axios.post(`${API}/convert/emailer/restyle`, {
           html_universal: result.html_universal,
           preset: nextPreset,
         });
+        setRestyleCache((c) => ({ ...c, [data.preset]: data.html }));
         setResult((prev) => (prev ? { ...prev, html: data.html, preset: data.preset } : prev));
       } catch (e) {
         toast.error(e?.response?.data?.detail || "Restyle failed.");
@@ -412,8 +489,32 @@ export default function ImageToEmailerPage() {
         setRestyling(false);
       }
     },
-    [result]
+    [result, restyleCache]
   );
+
+  /* -------- Diff view: fetch both presets on demand -------- */
+  const fetchRestyled = useCallback(
+    async (p) => {
+      if (!result?.html_universal) return;
+      if (restyleCache[p]) return;
+      try {
+        const { data } = await axios.post(`${API}/convert/emailer/restyle`, {
+          html_universal: result.html_universal,
+          preset: p,
+        });
+        setRestyleCache((c) => ({ ...c, [p]: data.html }));
+      } catch (e) {
+        toast.error(`Failed to restyle for ${p}.`);
+      }
+    },
+    [result, restyleCache]
+  );
+
+  useEffect(() => {
+    if (view !== MODES.DIFF || !result?.html_universal) return;
+    if (!restyleCache[diffLeft]) fetchRestyled(diffLeft);
+    if (!restyleCache[diffRight]) fetchRestyled(diffRight);
+  }, [view, diffLeft, diffRight, result, restyleCache, fetchRestyled]);
 
   function handleCopy() {
     const code = result ? (format === "mjml" ? result.mjml : result.html) : "";
